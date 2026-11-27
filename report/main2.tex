@@ -181,15 +181,15 @@
 \end{center}
 \vspace{0.25cm}
 
-Báo cáo nghiên cứu toàn diện về \textbf{ClickHouse} --- hệ quản trị cơ sở dữ liệu phân tích hướng cột (\textit{Columnar OLAP DBMS}) mã nguồn mở hiệu năng cao --- xoay quanh 3~trụ cột: \textbf{(1)}~làm rõ kiến trúc DBMS hoàn chỉnh cùng triết lý \textit{hardware-sympathetic} và giải phẫu điểm sáng cốt lõi \textbf{MergeTree}; \textbf{(2)}~đối chiếu cơ chế điểm sáng MergeTree với các họ DBMS hiện đại (PostgreSQL, RocksDB/Cassandra, Apache Druid/Pinot, Elasticsearch, DuckDB) kèm thực nghiệm đối chứng trực diện trên 30~triệu dòng với PostgreSQL~18.6; và \textbf{(3)}~vận dụng chính các điểm sáng của MergeTree để giải quyết bài toán phân tích luồng nhấp chuột (\textit{clickstream}) cường độ 10.000~sự kiện/giây (bổ sung đối chứng cùng hệ cột với DuckDB~2.0.1 và kiểm chứng Skipping Index, Projection, External Spill, hợp nhất qua ngưỡng Wide Part và \texttt{ReplacingMergeTree FINAL} trực tiếp trên \texttt{laptop1}).
+Báo cáo nghiên cứu hệ quản trị cơ sở dữ liệu phân tích hướng cột \textbf{ClickHouse} xoay quanh một luận điểm xuyên suốt: trong kiến trúc phân tích phần cứng, \textbf{động cơ lưu trữ MergeTree} là điểm sáng trung tâm nhờ tổ chức phân đoạn cột bất biến sắp xếp theo khóa, chỉ mục chính thưa trong RAM và hợp nhất nền liên tục. Báo cáo thực hiện trọn vẹn 3~mục tiêu gắn kết: \textbf{(1)}~định vị ClickHouse và giải phẫu cơ chế MergeTree (Chương~1--2); \textbf{(2)}~kiểm chứng định lượng nội tại trên 30~triệu dòng ClickBench và đối chứng cân bằng với PostgreSQL~18.6 cùng DuckDB~2.0.1 để xác định ưu thế lẫn giới hạn (Chương~3--4); và \textbf{(3)}~trình bày bài toán ứng dụng nâng cao (Chương~5): vận dụng chính các điểm sáng MergeTree giải quyết bài toán phân tích luồng nhấp chuột (\textit{clickstream}) 10.000~sự kiện/giây.
 
 \begin{itemize}
     \setlength{\itemsep}{2pt}
     \setlength{\parskip}{0pt}
     \setlength{\parsep}{0pt}
-    \item \textbf{Kiểm chứng nội tại MergeTree (E1--E3, 30M~dòng ClickBench \texttt{hits}, kiểm định Mann--Whitney~U):} (i)~đặt đúng tiền tố \texttt{ORDER BY} cắt tỉa tới 99,95\% hạt dữ liệu và tăng tốc tới 7,76${\times}$ ($p = 0{,}00002$), trong khi chỉ mục chính thưa trong RAM chỉ tốn 21.978~B ($\approx 21{,}46~\text{KiB}$, khớp 0,00\% sai số giải tích) và \texttt{SerializationSparse} tự động cắt giảm $\approx 114{,}3~\text{MB}$ chưa nén; (ii)~ở bảng hẹp 44~B/dòng, \texttt{index\_\allowbreak{}granularity = 8192} giữ điểm cân bằng tối ưu (15/15~cặp giữa $g \in \{2.048;\, 8.192;\, 32.768\}$ có $p \ge 0{,}121 > 0{,}05$); (iii)~tăng lô nạp lên 1M~dòng rút 71,3\% thời gian nạp ($p = 0{,}00014$) và hạ hệ số đọc lặp merge $\Sigma r / N$ từ 4,517 về 1,000.
-    \item \textbf{Đối chứng trực diện PostgreSQL~18.6 (4~CPU logic, 30M~dòng):} ClickHouse~CH1 nhanh hơn PG2 (B-tree) $13{,}42{\times}\text{--}36{,}00{\times}$ ở các tải quét tổng hợp, tiết kiệm 80,96\% đĩa (498,20 vs 2.616,27~MiB) và chuẩn bị nhanh hơn $5{,}14{\times}\text{--}6{,}19{\times}$; ngược lại PG2 thắng $4{,}79{\times}$ ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms), đòi hỏi $\sim 20.000$~lượt W3 trên bảng tĩnh để hòa vốn chi phí chuẩn bị ban đầu.
-    \item \textbf{Ứng dụng thực tế Clickstream 10k~events/s (PoC \texttt{clickhouse-server 26.10.4.207}, 36M~sự kiện):} Kết hợp Kafka Engine $\rightarrow$ Streaming MV $\rightarrow$ \texttt{AggregatingMergeTree} với bộ ba điểm sáng MergeTree --- tiền tố \texttt{ORDER BY (page\_\allowbreak{}id, minute)}, hạt mịn $g = 256$ cho cột phác thảo HLL 2,59~KiB/dòng (2.651~B), và \texttt{Compact Part} cho lô 500~ms --- rút độ trễ Dashboard từ 232,21~ms ($p_{95} = 239{,}48~\text{ms}$ bảng thô) và 121,97~ms ($p_{95} = 136{,}48~\text{ms}$ khi sai thứ tự khóa) xuống 7,68~ms ($g = 8.192$) và 5,92~ms ($g = 256$, đĩa chỉ 2,195~MiB/giờ). Hệ thống đạt 1.219,2~QPS không cache ($p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ tại $C = 16$), commit lô 500~ms trong 16,55~ms dưới 16~luồng đọc song song ($p_{95} = 21{,}37~\text{ms}$), đồng thời đề xuất giải pháp khử trùng 2~tầng cho giao dịch \texttt{SUM}/\texttt{refund}.
+    \item \textbf{Kiểm chứng nội tại MergeTree (E1--E3 \& mở rộng, 30M~dòng ClickBench \texttt{hits}, kiểm định Mann--Whitney~U):} (i)~đặt đúng tiền tố \texttt{ORDER BY} cắt tỉa tới 99,95\% hạt dữ liệu và tăng tốc tới 7,76${\times}$ ($p = 0{,}00002$), chỉ mục thưa RAM chỉ tốn 21.978~B ($\approx 21{,}46~\text{KiB}$), còn \texttt{SerializationSparse} loại bỏ $\approx 114{,}3~\text{MB}$ phần tử \texttt{0}; (ii)~trên bảng hẹp 44~B/dòng trong môi trường 1~nút, \texttt{index\_\allowbreak{}granularity = 8192} đạt điểm cân bằng tối ưu (15/15~cặp với $g \in \{2.048;\, 8.192;\, 32.768\}$ có $p \ge 0{,}121$); (iii)~tăng lô nạp lên 1M~dòng rút 71,3\% thời gian nạp ($p = 0{,}00014$) và hạ hệ số đọc lặp merge $\Sigma r / N$ từ 4,517 về 1,000; khi lọc cột ngoài khóa (W4), \texttt{PROJECTION} giải quyết xuống 7,30--14,39~ms và \textit{External Spill} hoàn tất 10M \texttt{GROUP BY} an toàn dưới ngưỡng RAM.
+    \item \textbf{Đối chứng đa hệ quản trị (PostgreSQL~18.6 \& DuckDB~2.0.1, 30M~dòng):} Trên cấu hình thực nghiệm đã thiết lập, ClickHouse~CH1 nhanh hơn PG2 (B-tree) $13{,}42{\times}\text{--}36{,}00{\times}$ ở các tải quét tổng hợp, gọn hơn 80,96\% đĩa (498,20 vs 2.616,27~MiB) và chuẩn bị nhanh hơn $5{,}14{\times}\text{--}6{,}19{\times}$; ngược lại PG2 thắng $4{,}79{\times}$ ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms). Trước hệ cột nhúng DuckDB~2.0.1, DuckDB nhanh hơn ở truy vấn 1~người dùng nóng RAM (3,23 vs 8,65~ms ở W1), còn ClickHouse gọn đĩa hơn 12,9\%--16,9\%, tăng tốc W4 bằng Projection và chịu đồng thời luồng đọc--ghi liên tục kiểu máy chủ.
+    \item \textbf{Bài toán ứng dụng nâng cao Clickstream 10k~events/s (PoC \texttt{laptop1}, 36M~sự kiện):} Trên cùng nền Streaming MV + HLL, chỉ khi phối hợp đúng bộ ba điểm sáng MergeTree --- tiền tố \texttt{ORDER BY (page\_\allowbreak{}id, minute)}, hạt mịn $g = 256$ cho cột HLL 2,59~KiB/dòng (2.651~B) và \texttt{Compact Part} cho micro-batch 500~ms --- độ trễ mới thoát ngưỡng trượt SLO (136,48~ms khi sai khóa) về \textbf{5,92~ms} (đĩa 2,195~MiB/giờ, đạt $p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ tới $C=16$, 1.219,2~QPS, đọc song song khi stream $p_{95} = 21{,}37~\text{ms}$ và khi merge Wide Part 77,57~MiB vẫn giữ $p_{95} = 35{,}67~\text{ms}$).
 \end{itemize}
 
 \vspace{0.25cm}
@@ -249,79 +249,75 @@ WAL & Write-Ahead Log & Nhật ký tiền ghi bảo đảm bền vững dữ li�
 
 \chapter{TỔNG QUAN VỀ CLICKHOUSE VÀ ĐỊNH VỊ KIẾN TRÚC}
 
-\section{Giới thiệu chung và Triết lý thiết kế hướng phần cứng (Hardware-Sympathetic)}
-Sự tăng trưởng nhanh của dữ liệu máy sinh (\textit{clickstream}, nhật ký hệ thống, viễn đo) đòi hỏi hệ quản trị cơ sở dữ liệu (DBMS) thực thi truy vấn tổng hợp trên hàng chục triệu đến hàng tỷ bản ghi với độ trễ dưới 1~giây. Các RDBMS hướng dòng truyền thống bị giới hạn bởi đọc thừa cả trang đĩa và duyệt từng bộ dữ liệu, thúc đẩy sự chuyển dịch sang lưu trữ hướng cột kết hợp xử lý vector hóa~\cite{A1, A2}.
+\section{ClickHouse là gì? Bài toán giải quyết và Luận điểm nghiên cứu}
+Sự tăng trưởng nhanh của dữ liệu máy sinh (\textit{clickstream}, nhật ký hệ thống, viễn đo) đòi hỏi hệ quản trị cơ sở dữ liệu (DBMS) thực thi truy vấn tổng hợp trên hàng chục triệu đến hàng tỷ bản ghi với độ trễ dưới 1~giây. Khi chạy trên RDBMS hướng dòng truyền thống, mỗi thao tác đọc đều phải nạp cả trang chứa đủ mọi cột và duyệt từng bản ghi theo mô hình \textit{Volcano Pull Iterator}, dẫn tới nút thắt đọc thừa dữ liệu~\cite{A1, A2}.
 
-ClickHouse là hệ quản trị cơ sở dữ liệu phân tích hướng cột mã nguồn mở viết bằng C++, tổ chức dữ liệu thành các mảng cột đồng nhất (\texttt{ColumnVector}) từ đĩa đến bộ nhớ đệm L1/L2/L3 của CPU nhằm loại bỏ hoàn toàn siêu dữ liệu dòng~\cite{A1}. Triết lý thiết kế từ dưới lên, khai thác tối đa năng lực phần cứng (\textit{hardware-sympathetic design}) của ClickHouse xoay quanh 3~nguyên tắc cốt lõi~\cite{A1}:
-\begin{itemize}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-    \item \textbf{Tối ưu hóa tính cục bộ bộ nhớ đệm (\textit{Cache Locality}):} Dữ liệu từng cột lưu thành mảng liên tiếp (\texttt{ColumnVector}) trong RAM, triệt tiêu siêu dữ liệu cấp dòng, giảm trượt bộ nhớ đệm L1/L2/L3 và hỗ trợ bộ dự đoán nhánh CPU.
-    \item \textbf{Thực thi mã máy gốc không chi phí trừu tượng (\textit{Zero-cost Abstractions}):} Biên dịch C++ bằng kỹ thuật chuyên biệt hóa mẫu (\textit{template specialization}), loại bỏ chi phí gọi hàm ảo trên từng bản ghi và loại bỏ hoàn toàn khoảng dừng thu gom rác (GC) thường thấy ở hệ sinh thái JVM.
-    \item \textbf{Đánh đổi chu kỳ CPU lấy băng thông I/O:} Khai thác nhiều nhân CPU song song để giải nén dữ liệu cực nhanh (LZ4, ZSTD), giúp nút thắt I/O đĩa cứng không còn là cổ chai chủ đạo.
-\end{itemize} Khởi nguồn năm~2009 cho Yandex.Metrica và mở mã nguồn theo giấy phép Apache~2.0 năm~2016, kiến trúc ClickHouse được hệ thống hóa tại VLDB~2024~\cite{A1, A4}.
+\textbf{ClickHouse} là hệ quản trị cơ sở dữ liệu phân tích trực tuyến (OLAP) hướng cột mã nguồn mở viết bằng C++, khởi nguồn năm~2009 cho Yandex.Metrica, mở mã nguồn theo giấy phép Apache~2.0 năm~2016 và được hệ thống hóa tại VLDB~2024~\cite{A1, A4}. Thay vì phục vụ giao dịch điểm ACID đa dòng, ClickHouse tối ưu cho 4~nhóm tải: (i)~kho phân tích dữ liệu lớn TB--PB; (ii)~tổng hợp đa chiều ad-hoc và ước lượng \texttt{COUNT(\allowbreak{}DISTINCT)} lực lượng lớn; (iii)~giám sát log/telemetry thay cho chỉ mục đảo ngốn RAM; và (iv)~báo cáo thời gian thực qua Streaming Materialized View~\cite{A1, B2, S14}. Hiệu năng của hệ thống dựa trên triết lý hướng phần cứng (\textit{hardware-sympathetic design}): tổ chức mảng cột liên tiếp (\texttt{ColumnVector}) khớp cache CPU, thực thi vector hóa đa nhân với mã máy gốc C++ (tránh khoảng dừng GC của JVM) và dùng CPU giải nén nhanh (LZ4, ZSTD) để giải phóng băng thông đĩa~\cite{A1, A2}.
 
-\section{Phân loại và định vị kiến trúc}
-ClickHouse được thiết kế chuyên biệt cho tải xử lý phân tích trực tuyến (OLAP), nơi các thao tác đọc quét dải rộng chiếm ưu thế, chỉ chiếu trên một tập con nhỏ các thuộc tính và tính toán các hàm tổng hợp (\texttt{COUNT}, \texttt{SUM}, \texttt{AVG}).
+\begin{tcolorbox}[sqlblock,colback=blue!4,colframe=blue!55!black]
+\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}\small
+\noindent\textbf{Luận điểm trung tâm của báo cáo:} ClickHouse được lựa chọn nghiên cứu nhờ kiến trúc phân tích hướng cột, trong đó \textbf{MergeTree} là cơ chế lưu trữ cốt lõi đáng chú ý nhất. Báo cáo tập trung giải phẫu và kiểm chứng cách tổ chức dữ liệu bất biến, sắp xếp theo khóa, chỉ mục chính thưa và hợp nhất nền giúp tối ưu truy vấn phân tích, đồng thời xác định giới hạn thông qua đối chứng với các DBMS khác và vận dụng trực tiếp vào bài toán clickstream thời gian thực.
+\end{tcolorbox}
 
-Để làm rõ định vị kiến trúc, Bảng~\ref{tab:comparison_pg_ch} so sánh cơ chế kỹ thuật cốt lõi giữa hệ thống lưu trữ hàng truyền thống (đại diện là PostgreSQL) và hệ thống lưu trữ cột phân tích (ClickHouse). Cần nhấn mạnh rằng sự phân định này xuất phát từ bản chất tổ chức vật lý và cấu trúc dữ liệu, không mang ý nghĩa áp đặt cứng nhắc \textit{``PostgreSQL chỉ chạy được OLTP''}. Trên thực tế, PostgreSQL vẫn có thể thực thi truy vấn phân tích thông qua quét tuần tự song song hoặc chỉ mục BRIN; tuy nhiên, cấu trúc bảng Heap hướng dòng tạo ra những giới hạn vật lý nội tại về dung lượng đọc thừa khi chỉ cần tính toán trên một vài cột.
+\section{Phân tách Nền tảng DBMS, Điểm sáng MergeTree và Định vị cạnh tranh}
+Để tránh nhầm lẫn rằng \textit{chỉ riêng một cơ chế} quyết định toàn bộ tốc độ của ClickHouse, kiến trúc hệ thống cần được tách rõ thành hai tầng:
+\begin{enumerate}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Tầng nền tảng tạo hiệu năng chung của ClickHouse DBMS:} Lưu trữ hướng cột thuần túy~\cite{A2}; thực thi đẩy vector hóa đa nhân (\textit{Push-based QueryPipeline}) và SIMD~\cite{A1}; mã hóa cột chuyên biệt (\texttt{Delta}, \texttt{DoubleDelta}, \texttt{T64}~\cite{S16}) cùng tuần tự hóa thưa \texttt{SerializationSparse} (tự bật khi tỷ lệ giá trị mặc định vượt 93,75\% theo \texttt{MergeTreeSettings.cpp}~\cite{S13}, cắt $\approx 114{,}3~\text{MB}$ giá trị \texttt{0} ở Chương~3); và phân tán \textit{Shared-Nothing}~\cite{S17}.
+    \item \textbf{Điểm sáng trọng tâm được chọn nghiên cứu sâu --- Động cơ \texttt{MergeTree}:} Đây là trái tim lưu trữ quyết định cách sắp xếp vật lý \texttt{ORDER BY}, thu gọn chỉ mục thưa \texttt{primary.idx} trong RAM theo cấp độ hạt ($O(N/g)$), và hợp nhất nền liên tục không khóa đọc~\cite{A1, S2}. Chọn MergeTree giúp báo cáo không chỉ mô tả tốc độ CPU mà kiểm chứng được bản chất cấu trúc dữ liệu tạo ra ưu thế lẫn đánh đổi so với các DBMS khác.
+\end{enumerate}
+
+Để định vị khách quan, Bảng~\ref{tab:comparison_pg_ch} đối chiếu hai triết lý đối lập giữa PostgreSQL (Heap hướng dòng) và ClickHouse (Columnar MergeTree); lưu ý sự phân định này phản ánh đặc trưng vật lý cho từng loại workload chứ không áp đặt cứng nhắc \textit{``PostgreSQL chỉ chạy được OLTP''} hay \textit{``ClickHouse luôn nhanh hơn mọi DBMS khác''}. Tiếp đó, Bảng~\ref{tab:dbms_positioning} và Bảng~\ref{tab:highlight_vs_others} đặt MergeTree cạnh 4~họ DBMS lưu trữ và phân tích phổ biến theo đúng cấu trúc dữ liệu, thế mạnh và phạm vi đánh đổi~\cite{A1, B2}.
 
 \begin{table}[!htb]
 \centering
 \small
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.12}
 \caption{Đối chiếu cơ chế kỹ thuật giữa kiến trúc Heap (PostgreSQL) và Columnar MergeTree (ClickHouse)}
 \label{tab:comparison_pg_ch}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Tiêu chí kỹ thuật} & \textbf{Kiến trúc Heap + B-tree/BRIN (PostgreSQL)} & \textbf{Kiến trúc Columnar MergeTree (ClickHouse)} \\
 \midrule
-Tổ chức lưu trữ vật lý & Hướng dòng (Heap file, trang 8~KiB). Mọi thuộc tính của một tuple nằm liền kề nhau trên đĩa~\cite{P1}. & Hướng cột thuần túy. Mỗi thuộc tính được lưu thành các tệp dữ liệu nén độc lập (\texttt{.bin})~\cite{S2, S3}. \\
-\addlinespace[4pt]
-Độ rộng đọc dữ liệu (I/O) & Đọc toàn bộ trang chứa tuple (phát sinh đọc thừa các thuộc tính không có trong câu truy vấn). & Chỉ mở và đọc đúng các tệp của những cột có mặt trong câu lệnh SQL~\cite{A1, A2}. \\
-\addlinespace[4pt]
-Tổ chức thứ tự vật lý & Dữ liệu chèn tự do vào trang trống; lệnh \texttt{CLUSTER} chỉ sắp xếp 1~lần, không tự duy trì khi ghi mới~\cite{P5}. & Dữ liệu luôn được sắp xếp theo \texttt{ORDER BY} trong từng part; duy trì liên tục qua tiến trình merge nền~\cite{S2, S5}. \\
-\addlinespace[4pt]
-Cơ chế đánh chỉ mục & Chỉ mục dày (B-tree) trỏ qua con trỏ dòng (TID) hoặc chỉ mục tóm tắt dải trang (BRIN)~\cite{P2, P3}. & Chỉ mục chính thưa (\texttt{primary.idx}) gắn liền với part, nạp thường trực vào RAM~\cite{S4}. \\
-\addlinespace[4pt]
-Đặc tính nén dữ liệu & Thấp đến trung bình do dữ liệu dị loại nằm xen kẽ trên trang đĩa. & Rất cao: từ $2{\times}\text{--}3{\times}$ với số nguyên entropy cao đến $> 10{\times}$ với chuỗi văn bản lặp lại~\cite{A1}. \\
-\addlinespace[4pt]
-Mô hình thực thi CPU & Duyệt từng bộ dữ liệu (\textit{tuple-at-a-time} / Volcano Iterator). & Thực thi vector hóa theo khối (\textit{vectorized block execution}, kích hoạt SIMD)~\cite{A1, A2}. \\
-\addlinespace[4pt]
-Mô hình ghi dữ liệu & Ghi nhận từng dòng vào WAL và trang đệm, hỗ trợ cập nhật tại chỗ (\textit{in-place update})~\cite{P8}. & Ghi nối tiếp theo lô (\textit{batch append-only}), các phân đoạn dữ liệu tạo ra là bất biến~\cite{S3, S9}. \\
+Tổ chức lưu trữ vật lý & Hướng dòng (Heap file, trang 8~KiB). Mọi thuộc tính của một tuple nằm liền kề nhau trên đĩa~\cite{P1}. & Hướng cột thuần túy. Mỗi thuộc tính lưu thành tệp dữ liệu nén độc lập (\texttt{.bin})~\cite{S2, S3}. \\
+\addlinespace[3pt]
+Độ rộng đọc dữ liệu (I/O) & Đọc toàn bộ trang chứa tuple (phát sinh đọc thừa cột ngoài truy vấn). & Chỉ mở và đọc đúng tệp của các cột có mặt trong câu lệnh SQL~\cite{A1, A2}. \\
+\addlinespace[3pt]
+Tổ chức thứ tự vật lý & Dữ liệu chèn tự do; \texttt{CLUSTER} chỉ sắp xếp 1~lần, không tự duy trì khi ghi mới~\cite{P5}. & Sắp xếp theo \texttt{ORDER BY} trong từng part; duy trì liên tục qua tiến trình merge nền~\cite{S2, S5}. \\
+\addlinespace[3pt]
+Cơ chế đánh chỉ mục & Chỉ mục dày (B-tree) trỏ dòng (TID) hoặc tóm tắt dải trang (BRIN)~\cite{P2, P3}. & Chỉ mục chính thưa (\texttt{primary.idx}) gắn với part, nạp thường trực vào RAM~\cite{S4}. \\
+\addlinespace[3pt]
+Đặc tính nén \& Ghi & Nén thấp--trung bình; ghi WAL + cập nhật tại chỗ (\textit{in-place update})~\cite{P8}. & Nén cao ($2{\times}\text{--}>10{\times}$)~\cite{A1}; ghi nối tiếp theo lô bất biến (\textit{append-only})~\cite{S3, S9}. \\
+\addlinespace[3pt]
+Mô hình thực thi CPU & Duyệt từng bộ dữ liệu (\textit{tuple-at-a-time} / Volcano Iterator). & Thực thi vector hóa theo khối (\textit{vectorized block execution}, SIMD)~\cite{A1, A2}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\vspace{0.2cm}
-\needspace{6\baselineskip}
-\noindent\textbf{Định vị điểm sáng MergeTree cạnh các họ DBMS khác:} Để xác định vị trí của ClickHouse ngoài cặp đối chứng RDBMS truyền thống, Bảng~\ref{tab:dbms_positioning} đặt động cơ \textbf{MergeTree} cạnh 4~họ DBMS lưu trữ và phân tích phổ biến; Bảng~\ref{tab:highlight_vs_others} đối chiếu trực tiếp 4~cơ chế vật lý tạo nên bản sắc khác biệt của MergeTree~\cite{A1, B2}.
 
 \begin{table}[!htb]
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{1.14}
-\caption{Định vị ClickHouse MergeTree cạnh các họ DBMS phân tích và lưu trữ khác}
+\renewcommand{\arraystretch}{1.12}
+\caption{Định vị ClickHouse MergeTree cạnh các họ DBMS phân tích và lưu trữ khác (theo workload mục tiêu)}
 \label{tab:dbms_positioning}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.65cm} >{\raggedright\arraybackslash}p{3.95cm} >{\raggedright\arraybackslash}p{3.75cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Hệ quản trị / Họ DBMS} & \textbf{Kiến trúc lưu trữ \& chỉ mục} & \textbf{Điểm mạnh nổi bật} & \textbf{Đánh đổi so với MergeTree} \\
+\textbf{Hệ quản trị / Họ DBMS} & \textbf{Kiến trúc lưu trữ \& chỉ mục} & \textbf{Điểm mạnh nổi bật} & \textbf{Đánh đổi \& Giới hạn so với MergeTree} \\
 \midrule
-ClickHouse (MergeTree) & Cột thuần túy; Data Part bất biến sắp xếp \texttt{ORDER BY}; chỉ mục thưa + marks; merge nền~\cite{A1, S2, S3}. & Nén cao, quét \& tổng hợp nhanh; \texttt{primary.idx} RAM chỉ 21.978~B (30M~dòng). & Cập nhật/xóa điểm tốn kém (Mutations); JOIN bảng lớn dễ tràn RAM; không ACID đa dòng. \\
-\addlinespace[3pt]
-PostgreSQL (Heap + B-tree/BRIN) & Hướng dòng trang 8~KiB; chỉ mục B-tree dày (trỏ TID) hoặc BRIN dải 128~trang~\cite{P1, P2, P3}. & Giao dịch ACID đầy đủ, tra cứu điểm $< 1\text{--}2~\text{ms}$. & Đọc thừa cột; B-tree nặng đĩa (198,9~MiB/30M); \texttt{CLUSTER} không tự duy trì thứ tự. \\
-\addlinespace[3pt]
-Apache Druid / Pinot & Cột phân đoạn theo thời gian; Inverted Index \& Roaring Bitmap trên JVM/C++~\cite{A1}. & Lọc ad-hoc kết hợp nhiều cột phân loại nhanh; nạp luồng thời gian thực. & Chỉ mục đảo tốn RAM/đĩa tỷ lệ $O(\text{distinct})$; kiến trúc cụm phức tạp; Druid chịu GC. \\
-\addlinespace[3pt]
-Elasticsearch & Tài liệu JSON + chỉ mục đảo Lucene + DocValues trên JVM~\cite{B2}. & Tìm kiếm toàn văn (\textit{full-text}) và khớp mẫu văn bản linh hoạt. & Chỉ mục đảo nặng đĩa/RAM; tổng hợp hàng trăm triệu dòng chậm hơn SIMD C++~\cite{B2}. \\
-\addlinespace[3pt]
-DuckDB (Embedded) & Cột nén + Zone Maps (min/max) trên Row Group; vector hóa C++~\cite{A1}. & Nhúng nội tiến trình, đọc Parquet nhanh, không cần quản trị server. & Không thiết kế phục vụ nhiều luồng đọc--ghi đồng thời liên tục kiểu máy chủ dịch vụ. \\
-\addlinespace[3pt]
-RocksDB / Cassandra (LSM-tree) & MemTable (RAM) + WAL + SSTable phân tầng + Bloom Filter. & Ghi ngẫu nhiên từng bản ghi và tra cứu điểm key--value cực nhanh. & Tối ưu theo từng dòng/khóa thay vì tách từng tệp cột \texttt{.bin} và quét SIMD diện rộng. \\
+ClickHouse (MergeTree) & Cột thuần túy; Data Part bất biến sắp xếp \texttt{ORDER BY}; chỉ mục thưa + marks; merge nền~\cite{A1, S2, S3}. & Nén cao, quét rộng \& tổng hợp nhanh; \texttt{primary.idx} RAM chỉ 21.978~B (30M~dòng). & Sửa/xóa điểm tốn kém (Mutations); JOIN nhiều bảng lớn dễ tràn RAM; không ACID đa dòng. \\
+\addlinespace[2pt]
+PostgreSQL (Heap + B-tree/BRIN) & Hướng dòng trang 8~KiB; chỉ mục B-tree dày (trỏ TID) hoặc BRIN dải 128~trang~\cite{P1, P2, P3}. & Giao dịch ACID đầy đủ, tra cứu điểm chọn lọc siêu hẹp $< 1\text{--}2~\text{ms}$. & Đọc thừa cột khi quét rộng; B-tree nặng đĩa (198,9~MiB/30M); \texttt{CLUSTER} không tự duy trì thứ tự. \\
+\addlinespace[2pt]
+Apache Druid / Pinot & Cột phân đoạn theo thời gian; Inverted Index \& Roaring Bitmap trên JVM/C++~\cite{A1}. & Lọc ad-hoc tổ hợp nhiều cột phân loại nhanh; nạp luồng thời gian thực. & Chỉ mục đảo tốn RAM/đĩa theo $O(\text{distinct})$; kiến trúc cụm phức tạp; Druid chịu GC. \\
+\addlinespace[2pt]
+Elasticsearch & Tài liệu JSON + chỉ mục đảo Lucene + DocValues trên JVM~\cite{B2}. & Tìm kiếm toàn văn (\textit{full-text}) và khớp mẫu văn bản linh hoạt. & Chỉ mục đảo nặng đĩa/RAM; tổng hợp hàng trăm triệu dòng số học chậm hơn SIMD C++~\cite{B2}. \\
+\addlinespace[2pt]
+DuckDB (Embedded) & Cột nén + Zone Maps (min/max) trên Row Group; vector hóa C++~\cite{A1}. & Nhúng nội tiến trình, đọc Parquet nhanh, rất mạnh ở phân tích 1~người dùng. & Mô hình \textit{single-writer}, không thiết kế cho nhiều luồng đọc--ghi server đồng thời. \\
+\addlinespace[2pt]
+RocksDB / Cassandra (LSM-tree) & MemTable (RAM) + WAL + SSTable phân tầng + Bloom Filter. & Ghi ngẫu nhiên từng bản ghi và tra cứu điểm key--value cực nhanh. & Tối ưu theo dòng/khóa thay vì tách tệp cột \texttt{.bin} và quét SIMD diện rộng. \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-Trên bình diện toán học về kích thước chỉ mục cho một tập 30~triệu bản ghi ($N = 3 \times 10^7$), độ lớn của chỉ mục chính thưa MergeTree chỉ tỷ lệ theo số hạt $O(N/g) = \lceil N / g \rceil \times s_{\text{key}}$ (tốn đúng $3.663 \times 6 = 21.978~\text{B}$ trong RAM và chỉ 2.071~B nén trên đĩa), trong khi B-tree của PostgreSQL mở rộng theo từng dòng $O(N)$ tới 198,883~MiB (gấp 9.490${\times}$ trên RAM và $\approx 100.700{\times}$ trên đĩa), còn chỉ mục đảo (Druid/Elasticsearch) tăng theo số giá trị phân biệt $O(\text{distinct}) \times |\text{bitmap/posting list}|$. Về đường ghi, khác với LSM-tree phải duy trì MemTable trên RAM, MergeTree sắp xếp theo cột trực tiếp trong RAM rồi đóng gói thẳng thành Data Part bất biến (loại bỏ lớp MemTable), đồng thời dùng \textit{k-way background merge} để duy trì trật tự liên tục --- điều mà công cụ nhúng như DuckDB hay \texttt{CLUSTER} một lần của PostgreSQL không có~\cite{A1, S2, P5}. Bên cạnh đó, kiến trúc này không phù hợp cho giao dịch OLTP đa dòng, cập nhật/xóa điểm thường xuyên (\textit{Mutations}) hay JOIN bảng lớn vượt RAM.
 
 \begin{table}[!htb]
 \centering
@@ -345,56 +341,36 @@ Thế mạnh chính & Quét rộng, nén cao, đồng thời cao trên luồng a
 \end{tabularx}
 \end{table}
 
-\vspace{0.2cm}
-\needspace{5\baselineskip}
-\noindent\textbf{Bài toán trọng tâm và ranh giới đánh đổi của ClickHouse:} Hệ thống tỏa sáng trong 4~nhóm tải: (i)~kho phân tích dữ liệu lớn TB--PB; (ii)~tổng hợp đa chiều ad-hoc và ước lượng \texttt{COUNT(\allowbreak{}DISTINCT)} lực lượng lớn qua HyperLogLog; (iii)~giám sát log/telemetry/clickstream quy mô cao (thay thế cụm Lucene ngốn RAM); và (iv)~báo cáo thời gian thực độ trễ mili-giây qua Streaming Materialized View~\cite{A1, B2, S14}. Ngược lại, để đánh đổi lấy hiệu năng quét cột, ClickHouse không phù hợp cho OLTP đa câu lệnh, cập nhật/xóa điểm tần suất cao (\textit{Mutations}) hay nối nhiều bảng lớn bằng Hash Join dễ tràn RAM~\cite{A1, S2}.
+Xét định lượng chỉ mục trên 30~triệu bản ghi ($N = 3 \times 10^7$), kích thước chỉ mục chính thưa MergeTree chỉ tỷ lệ theo số hạt $O(N/g) = \lceil N / g \rceil \times s_{\text{key}}$ (chiếm đúng $3.663 \times 6 = 21.978~\text{B}$ thường trực trên RAM và $2.071~\text{B}$ nén trên đĩa). Trong khi đó, cùng vai trò chỉ mục chính cho 30M~dòng, cây B-tree của PostgreSQL mở rộng theo số dòng $O(N)$ đạt dung lượng trên đĩa tới $198{,}883~\text{MiB}$ --- lớn hơn $\approx 9.490{\times}$ so với dung lượng RAM của \texttt{primary.idx} và lớn hơn $\approx 100.700{\times}$ so với \texttt{primary.cidx} trên đĩa (PostgreSQL nạp dần các trang B-tree nóng vào bộ đệm thay vì nạp toàn bộ lên RAM); còn chỉ mục đảo (Druid/Elasticsearch) tăng theo số giá trị phân biệt $O(\text{distinct})$. Khác với LSM-tree phải duy trì MemTable trên RAM, MergeTree sắp xếp cột ngay lúc chèn rồi đóng thẳng thành Data Part bất biến và dùng \textit{k-way background merge} để duy trì trật tự liên tục~\cite{A1, S2, P5}.
 
-\section{Kiến trúc nội tại của DBMS và 6 trụ cột hiệu năng}
-\needspace{4\baselineskip}
-\noindent\textbf{6 trụ cột công nghệ cốt lõi và các phân hệ DBMS hoàn chỉnh:}
-Hiệu năng toàn trình của ClickHouse được kiến tạo từ 6~trụ cột kỹ thuật gắn kết chặt chẽ~\cite{A1, S1}:
-\begin{enumerate}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-    \item \textbf{Lưu trữ hướng cột thuần túy (\textit{True Columnar Storage}):} Tách riêng từng cột thành tệp \texttt{.bin}, loại bỏ hoàn toàn I/O đọc thừa thuộc tính ngoài câu truy vấn~\cite{A2}.
-    \item \textbf{Mã hóa chuyên biệt \& Tuần tự hóa thưa:} Kết hợp LZ4/ZSTD với bộ mã hóa \texttt{Delta}, \texttt{DoubleDelta}, \texttt{T64}~\cite{S16}; tự động bật \texttt{SerializationSparse} khi mật độ giá trị mặc định vượt 93,75\% (\texttt{0,9375} theo \texttt{MergeTreeSettings.cpp}~\cite{S13}), cắt giảm $\approx 114{,}3~\text{MB}$ giá trị 0 chưa nén ở Chương~3.
-    \item \textbf{Xử lý song song đa nhân (\textit{Parallel Execution Pipeline}):} Chia dải hạt dữ liệu song song qua \texttt{max\_\allowbreak{}threads} luồng CPU.
-    \item \textbf{Thực thi vector hóa SIMD:} Đẩy các khối mảng cột (\texttt{Block}) vừa khít cache L1/L2 để kích hoạt tập lệnh SIMD (AVX2, AVX-512)~\cite{A1, A2}.
-    \item \textbf{Động cơ lưu trữ họ MergeTree:} Điểm sáng trung tâm kết hợp phân đoạn bất biến sắp xếp \texttt{ORDER BY}, chỉ mục chính thưa trong RAM và hợp nhất nền liên tục~\cite{A1, S2}.
-    \item \textbf{Mở rộng phân tán Shared-Nothing:} Phối hợp phân mảnh ngang (\texttt{Distributed}) và nhân bản không khóa toàn cục (\texttt{ReplicatedMergeTree})~\cite{A1, S17}.
-\end{enumerate}
-
-Khác với mô hình \textit{Volcano Pull Iterator} truyền thống trong RDBMS (gọi hàm ảo \texttt{next()} từng bản ghi từ trên xuống gây bùng nổ chi phí gọi hàm và trượt bộ đệm lệnh CPU), bộ thực thi ClickHouse vận hành theo đồ thị luồng đẩy (\textit{Push-based Vectorized QueryPipeline}): các bộ xử lý (\textit{Processors}) đẩy từng khối \texttt{Block} mảng cột vừa khít cache L1/L2 qua các cổng kết nối song song đa nhân~\cite{A1, A2}. Bảng~\ref{tab:ch_subsystems} tóm tắt 5~phân hệ DBMS ngoài tầng MergeTree cùng mức độ kiểm chứng thực nghiệm trong báo cáo.
+\section{Các phân hệ DBMS hỗ trợ MergeTree và Hệ sinh thái}
+ClickHouse không chỉ là một storage engine đơn lẻ mà là một DBMS hoàn chỉnh: các phân hệ thực thi, tối ưu và điều phối xung quanh đóng vai trò \textbf{kích hoạt và bảo vệ} cho MergeTree vận hành hiệu quả (Bảng~\ref{tab:ch_subsystems}). Ở tầng giao tiếp, ClickHouse cung cấp hai giao thức gốc (Native TCP nhị phân và HTTP REST), hỗ trợ trao đổi dữ liệu cột (\texttt{Native}, \texttt{RowBinary}, \texttt{Apache Arrow}, \texttt{Parquet}) cùng kết nối Kafka, Flink, Spark, dbt và công cụ BI~\cite{S1, S18}. Trong công nghiệp, kiến trúc này được kiểm chứng ở quy mô petabyte tại \textbf{Cloudflare} (giám sát HTTP/DNS bằng \texttt{ReplicatedMergeTree}~\cite{B1}), \textbf{Uber} (thay thế cụm Lucene để giảm chi phí RAM~\cite{B2}) và \textbf{Bloomberg} (phân tích chuỗi thời gian tài chính dưới 1~giây~\cite{B3}).
 
 \begin{table}[!htb]
 \centering
 \scriptsize
-\renewcommand{\arraystretch}{1.14}
-\caption{Các phân hệ DBMS cốt lõi ngoài MergeTree và mức độ kiểm chứng trong báo cáo}
+\renewcommand{\arraystretch}{1.1}
+\caption{Các phân hệ DBMS cốt lõi bổ trợ cho MergeTree và phạm vi kiểm chứng trong báo cáo}
 \label{tab:ch_subsystems}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{4.65cm} >{\raggedright\arraybackslash}p{3.65cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Phân hệ DBMS} & \textbf{Cơ chế vận hành} & \textbf{Giới hạn thiết kế} & \textbf{Kiểm chứng trong báo cáo} \\
+\textbf{Phân hệ DBMS} & \textbf{Vai trò hỗ trợ MergeTree} & \textbf{Giới hạn thiết kế} & \textbf{Kiểm chứng trong báo cáo} \\
 \midrule
-Analyzer \& Rule-based Optimizer & Tỉa cột thừa, đẩy lọc (\textit{pushdown}), lọc 2~pha \texttt{PREWHERE} (giải nén cột lọc trước), Projection~\cite{A1, S7}. & Thiếu CBO tần suất để tự động đảo thứ tự nối đa bảng lớn. & Bảng~\ref{tab:ch5_36m}: \texttt{PREWHERE page\_\allowbreak{}id=42} giữ \texttt{read\_\allowbreak{}bytes} ở 57,9~KiB; Bảng~\ref{tab:ch3_ext}: Projection \texttt{p\_\allowbreak{}reg\_\allowbreak{}agg} rút W4 còn 7,30~ms. \\
-\addlinespace[3pt]
-Push-based QueryPipeline & DAG đẩy \texttt{Block} theo luồng CPU với mã máy chuyên biệt hóa mẫu~\cite{A1}. & Tốn sàn khởi tạo 2--3~ms ở truy vấn điểm siêu nhỏ. & E1 W1/W3 (Bảng~\ref{tab:e1_results}), Chương~4 PG2 W3 (5,56 vs 1,16~ms) và DuckDB (Bảng~\ref{tab:ch4_duckdb}). \\
-\addlinespace[3pt]
-Part-level MVCC Snapshot & Chốt tập \texttt{active=1} parts lúc khởi chạy; \texttt{INSERT}/merge ghi thư mục nguyên tử~\cite{A1, S3}. & Không có khóa dòng hay \texttt{ROLLBACK} ACID đa câu lệnh. & Bảng~\ref{tab:ch5_stream} \& Mục~5.3.5: 16.795 đọc song song + 8.831 đọc khi merge Wide Part 77,57~MiB không khóa nhau. \\
-\addlinespace[3pt]
-Memory Guard \& External Spill & Giới hạn RAM (\texttt{max\_\allowbreak{}memory\_\allowbreak{}usage}) và xả tràn đĩa khi \texttt{GROUP/\allowbreak{}ORDER BY} lớn~\cite{S1}. & Xóa/sửa điểm (\textit{Lightweight Delete}/\textit{Mutation}) nặng hơn OLTP. & Mục~3.6.4: chặn OOM 77,62~MiB > 76,29~MiB; Spill 33~tệp tạm (169,14~MB nén) hoàn tất 10M \texttt{GROUP BY} trong 1,33~s. \\
-\addlinespace[3pt]
-Keeper Raft \& Distributed & \texttt{ClickHouse Keeper} điều phối log \texttt{ReplicatedMergeTree}; bảng \texttt{Distributed}~\cite{A1, V4}. & Nhân bản mặc định bất đồng bộ nếu không bật quorum. & Phạm vi bài toán một nút nên phân tán đa máy để ở kiến trúc mở rộng. \\
+Analyzer \& Rule-based Optimizer & Đẩy điều kiện xuống \texttt{primary.idx}, lọc 2~pha \texttt{PREWHERE}, định tuyến \texttt{PROJECTION}~\cite{A1, S7}. & Thiếu CBO tần suất để tự động đảo thứ tự nối đa bảng lớn. & Bảng~\ref{tab:ch5_36m}: \texttt{PREWHERE} giữ đọc cột HLL ở 57,9~KiB; Bảng~\ref{tab:ch3_ext}: Projection rút W4 còn 7,30~ms. \\
+\addlinespace[2pt]
+Push-based QueryPipeline & Đẩy khối cột đọc từ MergeTree qua luồng SIMD đa nhân~\cite{A1}. & Tốn sàn khởi tạo 2--3~ms ở truy vấn điểm siêu nhỏ. & Chương~3--4: lý giải chênh lệch W3 trước PG2 (5,56 vs 1,16~ms) và DuckDB (Bảng~\ref{tab:ch4_duckdb}). \\
+\addlinespace[2pt]
+Part-level MVCC Snapshot & Cô lập phiên bản đọc trên tập \texttt{active=1} parts khi đang chèn/merge~\cite{A1, S3}. & Không có khóa dòng hay \texttt{ROLLBACK} ACID đa câu lệnh. & Bảng~\ref{tab:ch5_stream} \& Phụ lục~B: đọc song song giữ $p_{95} \le 35{,}67~\text{ms}$ cả khi merge Wide Part 77,57~MiB. \\
+\addlinespace[2pt]
+Memory Guard \& External Spill & Chặn quá RAM (\texttt{max\_\allowbreak{}memory\_\allowbreak{}usage}) và xả tràn đĩa khi gom nhóm lớn~\cite{S1}. & Xóa/sửa điểm (\textit{Lightweight Delete}/\textit{Mutation}) nặng hơn OLTP. & Mục~3.6.2: chặn OOM 77,62~MiB > 76,29~MiB; Spill 33~tệp hoàn tất 10M \texttt{GROUP BY}. \\
+\addlinespace[2pt]
+Keeper Raft \& Distributed & Điều phối nhân bản \texttt{ReplicatedMergeTree}; phân mảnh ngang~\cite{A1, V4}. & Nhân bản mặc định bất đồng bộ nếu không bật quorum. & Phạm vi bài toán một nút; phần đa máy trình bày ở kiến trúc mở rộng. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Hệ sinh thái, Giao thức và Ứng dụng thực tế}
-ClickHouse hỗ trợ đầy đủ hệ sinh thái phân tích hiện đại qua hai giao thức gốc (\textit{Native TCP nhị phân} cho độ trễ thấp giữa các nút cụm và \textit{HTTP RESTful API} tiện tích hợp), cùng hàng loạt định dạng trao đổi dữ liệu cột hiệu năng cao (\texttt{Native}, \texttt{RowBinary}, \texttt{Apache Arrow}, \texttt{Parquet}) và bộ kết nối trực tiếp tới Apache Kafka, Flink, Spark, dbt cũng như các công cụ BI (Grafana, Superset, Metabase)~\cite{S1, S18}. Khác với nhiều hệ CSDL hướng dòng viết trên JVM chịu khoảng dừng \textit{Garbage Collection} (GC) khi bộ nhớ đệm lớn, nền tảng C++ kết hợp cấp phát bộ nhớ theo vùng (\textit{Arena}) và xử lý vector theo lô giúp ClickHouse duy trì độ trễ đuôi ổn định ngay cả dưới tải truy vấn nặng.
-
-Trong thực tế sản xuất ở quy mô lớn, mô hình kiến trúc này đã được kiểm chứng rộng rãi: \textbf{Cloudflare} triển khai cụm \texttt{ReplicatedMergeTree} xử lý hàng triệu yêu cầu HTTP/DNS mỗi giây cho hạ tầng giám sát mạng toàn cầu~\cite{B1}; \textbf{Uber} chuyển dịch hệ thống nhật ký tập trung quy mô petabyte từ cụm Elasticsearch/Lucene sang ClickHouse nhằm cắt giảm chi phí RAM của chỉ mục đảo và mở rộng thông lượng nạp~\cite{B2}; và \textbf{Bloomberg} khai thác đường ống thực thi vector hóa để tính tổng hợp chuỗi thời gian tài chính trên hàng nghìn tỷ bản ghi dưới ngưỡng 1~giây~\cite{B3}.
-
 \section{Tổng kết Chương 1}
-\textbf{Chương~1} đã định vị ClickHouse như một DBMS phân tích hoàn chỉnh, nổi bật nhờ lưu trữ hướng cột kết hợp động cơ MergeTree với chỉ mục thưa $O(N/g)$ và \textit{k-way merge} liên tục. \textbf{Chương~2} sẽ đi sâu giải phẫu đường ghi bất biến, cấu trúc tệp vật lý, chỉ mục thưa 2~tầng và hợp nhất nền của MergeTree.
+\textbf{Chương~1} đã định vị ClickHouse trong hệ sinh thái OLAP, phân tách lớp nền tảng DBMS với \textbf{điểm sáng trọng tâm MergeTree} ($O(N/g)$ chỉ mục thưa, part bất biến, merge nền). \textbf{Chương~2} đi sâu giải phẫu đường ghi bất biến, chỉ mục thưa 2~tầng và hợp nhất nền của MergeTree.
 
 \chapter{MERGETREE: TỔ CHỨC DỮ LIỆU, CHỈ MỤC THƯA VÀ CƠ CHẾ MERGE}
 
@@ -514,10 +490,11 @@ ORDER BY name ASC;
 \end{verbatim}
 \end{tcolorbox}
 
+\FloatBarrier
+\needspace{8\baselineskip}
 \section{Khóa sắp xếp (\texorpdfstring{\texttt{ORDER BY}}{ORDER BY}), Khóa chính và Chỉ mục chính thưa}
-\needspace{4\baselineskip}
-\noindent\textbf{Phân biệt \texttt{ORDER BY}, \texttt{PRIMARY KEY} và Thuật toán duyệt chỉ mục:}
-\texttt{ORDER BY} xác định thứ tự sắp xếp vật lý các dòng trong từng Data Part và thứ tự trộn khi hợp nhất nền, còn \texttt{PRIMARY KEY} (mặc định bằng \texttt{ORDER BY}, hoặc có thể là tiền tố ngắn hơn) quy định bộ khóa được trích tại dòng đầu mỗi granule lưu trong \texttt{primary.idx} nạp thường trực trên RAM~\cite{S2, S4}. Khác hoàn toàn với RDBMS, khóa chính trong MergeTree \textit{không ép ràng buộc duy nhất}: nhiều bản ghi trùng khóa vẫn cùng tồn tại liền kề nhau. Thực nghiệm E1 đối chứng 3~biến thể khóa: $K_0 = \texttt{tuple()}$, $K_1 = \texttt{(\allowbreak{}CounterID, EventDate)}$ và $K_2 = \texttt{(\allowbreak{}EventDate, CounterID)}$.
+\noindent\textbf{Phân biệt \texttt{ORDER BY}, \texttt{PRIMARY KEY} (Không ép \texttt{UNIQUE}) và Thuật toán duyệt chỉ mục:}
+\texttt{ORDER BY} xác định thứ tự sắp xếp vật lý các dòng trong từng Data Part và thứ tự trộn khi hợp nhất nền, còn \texttt{PRIMARY KEY} (mặc định bằng \texttt{ORDER BY}, hoặc là tiền tố ngắn hơn) quy định bộ khóa trích tại dòng đầu mỗi granule lưu trong \texttt{primary.idx} nạp thường trực trên RAM~\cite{S2, S4}. \textbf{Khác hoàn toàn với cách hiểu thông thường trong RDBMS}, \texttt{PRIMARY KEY} của MergeTree \textit{không kiểm tra và không ép ràng buộc tính duy nhất (\texttt{UNIQUE})}: nhiều bản ghi có cùng khóa vẫn được phép ghi liên tiếp để giữ thông lượng chèn lô; vai trò duy nhất của nó là làm mốc biên thưa cho tìm kiếm nhị phân (nếu cần khử trùng phải dùng \texttt{ReplacingMergeTree}). Thực nghiệm E1 đối chứng 3~biến thể khóa: $K_0 = \texttt{tuple()}$, $K_1 = \texttt{(\allowbreak{}CounterID, EventDate)}$ và $K_2 = \texttt{(\allowbreak{}EventDate, CounterID)}$.
 
 Hình~\ref{fig:fig2_4} minh họa phân bố hạt thỏa điều kiện lọc trên 16~bản ghi giả định ($g = 4$). Do chỉ mục thưa chỉ lưu mốc dòng đầu mỗi hạt, một hạt ở vùng biên có thể bị chọn đọc kể cả khi phần khớp nằm ở đầu hạt kế tiếp. Dựa trên cấu trúc khóa, ClickHouse kích hoạt 2~giải thuật duyệt chỉ mục~\cite{S4a} (Bảng~\ref{tab:prefix_utilization}):
 \begin{itemize}
@@ -661,17 +638,23 @@ Tận dụng ngay pha hợp nhất nền, ClickHouse mở rộng \texttt{MergeTr
 \end{figure}
 
 \needspace{4\baselineskip}
-\noindent\textbf{Vòng đời thu hồi phân đoạn (\textit{Inactive Parts Cleanup}) và Giá trị định lượng trước thực nghiệm:} Sau khi merge nền công bố part mới đạt chuẩn bất biến ở trạng thái \texttt{active = 1}, các part nguồn bị đánh dấu \texttt{active = 0} (\textit{inactive}) và được giữ tạm theo cửa sổ bảo vệ MVCC (\texttt{old\_\allowbreak{}parts\_\allowbreak{}lifetime}) để các truy vấn đang chạy hoàn tất an toàn mà không cần khóa đọc, trước khi luồng dọn rác nền gỡ bỏ hẳn khỏi thư mục đĩa~\cite{S3, S5, S6}. Cơ chế này lý giải hai hiện tượng then chốt quan sát trong báo cáo: thứ nhất, tại thời điểm ứng dụng vừa nhận xong ACK chèn lô nhỏ, dung lượng tạm trên đĩa có thể vượt tổng kích thước logic cho tới khi merge và \textit{cleanup} kết thúc; thứ hai, vì mọi phép hợp nhất tuân thủ quy tắc cô lập phân vùng (\textit{Partition Isolation}), việc chọn đúng \texttt{ORDER BY} và \texttt{PARTITION BY} ngay từ khâu thiết kế sẽ định đoạt trực tiếp cả độ trễ cắt tỉa lẫn áp lực ghi đĩa dài hạn~\cite{S2, S9}.
+\noindent\textbf{Vòng đời thu hồi phân đoạn (\textit{Inactive Parts Cleanup}):} Sau khi merge nền công bố part mới ở trạng thái \texttt{active = 1}, các part nguồn chuyển sang \texttt{active = 0} (\textit{inactive}) và được giữ tạm theo cửa sổ MVCC (\texttt{old\_\allowbreak{}parts\_\allowbreak{}lifetime}) để bảo vệ các truy vấn đang chạy trước khi xóa hẳn khỏi đĩa~\cite{S3, S5, S6}. Vì mọi phép hợp nhất tuân thủ quy tắc cô lập phân vùng (\textit{Partition Isolation}), việc thiết kế đúng \texttt{ORDER BY} và \texttt{PARTITION BY} ngay từ đầu quyết định trực tiếp cả hiệu quả cắt tỉa lẫn áp lực đĩa tạm khi nạp lô nhỏ~\cite{S2, S9}.
 
-\needspace{4\baselineskip}
-\section{Tổng kết Chương 2 và Cầu nối sang Chương 3}
-\textbf{Chương~2} đã thiết lập mô hình giải tích đầy đủ cho đường ghi bất biến, chỉ mục thưa 2~tầng và tiến trình hợp nhất nền của MergeTree. Toàn bộ các giả thuyết về thứ tự khóa, kích thước hạt và cỡ lô nạp được đưa vào kiểm chứng định lượng tại \textbf{Chương~3} trên 30~triệu dòng ClickBench.
+\needspace{6\baselineskip}
+\section{Tổng kết Chương 2: 3 luận điểm cốt lõi cần nhớ về MergeTree}
+\textbf{Chương~2} đúc kết bản chất điểm sáng \textbf{MergeTree} thành 3~luận điểm liên kết chặt chẽ làm cơ sở cho kiểm chứng ở \textbf{Chương~3}:
+\begin{enumerate}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Lưu trữ cột bất biến có thứ tự:} Mỗi lô ghi tạo ra các Data Part bất biến, lưu tách từng cột \texttt{.bin} và sắp xếp vật lý theo \texttt{ORDER BY} (\texttt{PRIMARY KEY} không ép \texttt{UNIQUE}).
+    \item \textbf{Chỉ mục thưa + Marks/Granules giảm I/O:} Chỉ giữ 1~mốc khóa/granule trong RAM ($O(N/g)$) kết hợp tệp \textit{marks} để khoanh vùng và giải nén đúng khối dữ liệu cần đọc.
+    \item \textbf{Hợp nhất nền không khóa đọc:} Tiến trình \textit{k-way background merge} gộp các part cùng partition thành các phân đoạn lớn và tái lập trật tự liên tục khi luồng ghi vẫn tiếp diễn.
+\end{enumerate}
 
 % ==================== CHƯƠNG 3 ====================
 \chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ MERGETREE}
 
 \section{Mục tiêu, câu hỏi nghiên cứu và giả thuyết}
-\textbf{Chương~3} đánh giá định lượng động cơ MergeTree trên 1~nút máy chủ ClickHouse với tải \textit{clickstream} chỉ ghi nối tiếp qua 5~khía cạnh: độ trễ truy vấn, khối lượng đọc (\texttt{read\_\allowbreak{}rows}/\texttt{read\_\allowbreak{}bytes}), chi phí chỉ mục, thông lượng nạp và áp lực merge nền. Quá trình đo cô lập hai trạng thái tải: \texttt{SELECT} trên bảng đã ổn định và \texttt{Batch INSERT} khi nạp dữ liệu; mọi số đo phản ánh thực thi nội tại tại DB, tách biệt khỏi hệ thống đầu-cuối (giải quyết tại \textbf{Chương~5}). Ba câu hỏi nghiên cứu (RQ1--RQ3) bám sát Chương~2 gồm: \textbf{RQ1 (E1)} --- ảnh hưởng thứ tự khóa \texttt{ORDER BY}; \textbf{RQ2 (E2)} --- đánh đổi độ mịn \texttt{index\_\allowbreak{}granularity}; và \textbf{RQ3 (E3)} --- tác động kích thước lô nạp lên thông lượng và hệ số merge $\Sigma r / N$ (mô hình dự báo thời gian đặt thành Hướng mở rộng tại Mục~3.6; đối chiếu PostgreSQL trình bày độc lập tại \textbf{Chương~4}). Bảng~\ref{tab:rq_mapping} tóm tắt giả thuyết kiểm chứng và ánh xạ thực nghiệm.
+\textbf{Chương~3} đánh giá định lượng động cơ MergeTree trên 1~nút máy chủ ClickHouse với tải \textit{clickstream} chỉ ghi nối tiếp qua 5~khía cạnh: độ trễ truy vấn, khối lượng đọc (\texttt{read\_\allowbreak{}rows}/\texttt{read\_\allowbreak{}bytes}), chi phí chỉ mục, thông lượng nạp và áp lực merge nền. Quá trình đo cô lập hai trạng thái tải: \texttt{SELECT} trên bảng đã ổn định và \texttt{Batch INSERT} khi nạp dữ liệu; mọi số đo phản ánh thực thi nội tại tại DB, tách biệt khỏi hệ thống đầu-cuối (giải quyết tại \textbf{Chương~5}). Ba câu hỏi nghiên cứu (RQ1--RQ3) bám sát 3~luận điểm Chương~2 gồm: \textbf{RQ1 (E1)} --- ảnh hưởng thứ tự khóa \texttt{ORDER BY}; \textbf{RQ2 (E2)} --- đánh đổi độ mịn \texttt{index\_\allowbreak{}granularity}; và \textbf{RQ3 (E3)} --- tác động kích thước lô nạp lên thông lượng và hệ số merge $\Sigma r / N$ (phân tích giới hạn ngoại suy, lọc ngoài khóa và bảo vệ RAM đặt ở Mục~3.6; đối chứng DBMS trình bày độc lập tại \textbf{Chương~4}). Bảng~\ref{tab:rq_mapping} tóm tắt giả thuyết kiểm chứng và ánh xạ thực nghiệm.
 
 \begin{table}[!htb]
 \centering
@@ -855,9 +838,9 @@ $K_2$ & (EventDate, CounterID) & 1.205.702.687~B ($\approx$~1,12~GiB) & 522.257.
 \subsection{Phân tích và kết luận theo workload (Trả lời RQ1)}
 \begin{enumerate}
     \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Sự phụ thuộc vào tiền tố khóa (W1, W2, W3):} Tại \textbf{W1 (\texttt{CounterID = 3258})}, khóa $K_1$ đặt \texttt{CounterID} đứng đầu đã kích hoạt \textit{Binary Search}, khoanh vùng đúng 1~dải liên tục (6~granules / 49.152~dòng, cắt tỉa 99,84\%, đạt 3,5~ms --- nhanh hơn $7{,}76{\times}$ so với $K_0$). Trái lại, $K_2$ đẩy \texttt{CounterID} xuống cột thứ hai nên buộc kích hoạt \textit{Generic Exclusion Search} qua 20~dải rời rạc (28~granules / 222.080~dòng, 5,1~ms --- vẫn nhanh hơn $K_0$ $5{,}29{\times}$ nhờ cột \texttt{EventDate} đứng trước chỉ có 17~ngày phân biệt, nhưng đọc gấp $4{,}5{\times}$ và chậm hơn $K_1$ có ý nghĩa thống kê với Mann--Whitney $U = 0{,}0$, $p = 0{,}00002$). Ngược lại ở \textbf{W2 (dải 8~ngày)}, $K_2$ quét nhị phân đọc 11,47M~dòng trong 15,5~ms ($1{,}86{\times}$), vượt trội $K_1$ chạy loại trừ tổng quát 14,38M~dòng trong 20,9~ms ($U = 0{,}0$, $p = 0{,}00002$). Ở \textbf{W3}, $K_1$ đọc ít hơn $K_2$ $2{,}5{\times}$ (2 vs 5~marks), song độ trễ 4,17 vs 4,87~ms không khác biệt ý nghĩa ($U = 32{,}0$, $p = 0{,}189 > 0{,}05$) do đều chạm ngưỡng chi phí cố định ($\approx 2\text{--}3~\text{ms}$ HTTP/pipeline).
+    \item \textbf{Sự phụ thuộc vào tiền tố khóa (W1, W2, W3):} Tại \textbf{W1 (\texttt{CounterID = 3258})}, khóa $K_1$ đặt \texttt{CounterID} đứng đầu kích hoạt \textit{Binary Search}, khoanh vùng đúng 1~dải liên tục (6~granules / 49.152~dòng, cắt tỉa 99,84\%, đạt 3,47~ms --- nhanh hơn $7{,}76{\times}$ so với $K_0$). Trái lại, $K_2$ đẩy \texttt{CounterID} xuống cột thứ hai nên buộc kích hoạt \textit{Generic Exclusion Search} qua 20~dải rời rạc (28~granules / 222.080~dòng, 5,09~ms --- vẫn nhanh hơn $K_0$ $5{,}29{\times}$ nhờ cột \texttt{EventDate} đứng trước chỉ có 17~ngày phân biệt, nhưng đọc gấp $4{,}5{\times}$ và chậm hơn $K_1$ có ý nghĩa thống kê với Mann--Whitney $U = 0{,}0$, $p = 0{,}00002$). Ngược lại ở \textbf{W2 (dải 8~ngày)}, $K_2$ quét nhị phân đọc 11,47M~dòng trong 15,47~ms ($1{,}86{\times}$), vượt trội $K_1$ chạy loại trừ tổng quát 14,38M~dòng trong 20,87~ms ($U = 0{,}0$, $p = 0{,}00002$). Ở \textbf{W3}, $K_1$ đọc ít hơn $K_2$ $2{,}5{\times}$ (2 vs 5~marks), song độ trễ 4,17 vs 4,87~ms không khác biệt ý nghĩa ($U = 32{,}0$, $p = 0{,}189 > 0{,}05$) do đều chạm ngưỡng chi phí cố định ($\approx 2\text{--}3~\text{ms}$ HTTP/pipeline).
     \item \textbf{Đối chứng W0/W4, tỷ lệ vượt lọc (\texttt{Filter} $\rightarrow$ \texttt{Aggregating}) và kiểm chứng \texttt{EXPLAIN}:} Trên W0 và lọc \texttt{RegionID} ngoài khóa (W4), cả $K_0, K_1, K_2$ đọc trọn 3.663~marks (pruning 0\%; $p \ge 0{,}248$). Đáng chú ý, tuy W4 và W1 trên $K_0$ cùng đọc chính xác 180,00~MB (30M~dòng), W4 chậm hơn $1{,}64{\times}$ (44,2 vs 26,9~ms; RAM đỉnh 4,48 vs 3,52~MiB) vì điều kiện \texttt{RegionID = 229} đẩy tới 6.185.519~dòng ($\approx 20{,}6\%$) qua toán tử tổng hợp, cao gấp $\approx 159{\times}$ so với W1 (38.841~dòng). Hiện tượng phi tuyến giữa \texttt{read\_\allowbreak{}rows} giảm $610{\times}$ và tốc độ tăng $7{,}76{\times}$ ở $K_1$/W1 xác nhận ưu thế chi phối của overhead cố định khi dữ liệu giải nén dưới vài trăm KiB. Trên cả 15/15~tổ hợp, \texttt{EXPLAIN ESTIMATE} khớp 100\% với \texttt{read\_\allowbreak{}rows} thực tế (kể cả hạt cuối bị cắt còn 896~dòng: $27 \times 8.192 + 896 = 222.080$ ở $K_2$/W1), kéo theo hệ số khuếch đại đọc thừa cấp hạt là $1{,}27{\times}$ (+26,5\%) ở $K_1$/W1 và $4{,}08{\times}$ ở $K_1$/W3 (so với $10{,}21{\times}$ ở $K_2$/W3).
-    \item \textbf{Chi phí bộ nhớ chỉ mục và tính ổn định tỷ lệ nén:} Trên cả $K_1$ và $K_2$, \texttt{primary\_\allowbreak{}key\_\allowbreak{}bytes\_\allowbreak{}in\_\allowbreak{}memory} chiếm đúng $3.663 \times 6 = 21.978~\text{B}$ ($\approx 21{,}46~\text{KiB}$, bằng 0,004\% bảng). Cả 3~biến thể $K_0, K_1, K_2$ hội tụ mức nén $2{,}31{\times}$ ($\approx 498{,}06\text{--}498{,}22~\text{MiB}$ từ 1,12~GiB chưa nén) vì các trường định danh entropy cao như \texttt{WatchID}/\texttt{UserID} khó nén bằng cửa sổ LZ4 và bản Parquet gốc đã phân cụm sẵn theo trình tự thu thập. \textbf{Trả lời RQ1:} Khóa \texttt{ORDER BY} quyết định trực tiếp thuật toán tìm kiếm và phạm vi cắt tỉa; cột lọc đẳng thức lực lượng trung bình (\texttt{CounterID}) cần đứng đầu nếu ưu tiên W1/W3, ngược lại ưu tiên \texttt{EventDate} đứng đầu cho quét dải thời gian toàn bảng (W2).
+    \item \textbf{Chi phí bộ nhớ chỉ mục và tính ổn định tỷ lệ nén:} Trên cả $K_1$ và $K_2$, \texttt{primary\_\allowbreak{}key\_\allowbreak{}bytes\_\allowbreak{}in\_\allowbreak{}memory} chiếm đúng $3.663 \times 6 = 21.978~\text{B}$ ($\approx 21{,}46~\text{KiB}$, bằng 0,004\% bảng). Cả 3~biến thể $K_0, K_1, K_2$ hội tụ mức nén $2{,}31{\times}$ ($\approx 498{,}06\text{--}498{,}22~\text{MiB}$ từ 1,12~GiB chưa nén) vì các trường định danh entropy cao như \texttt{WatchID}/\texttt{UserID} khó nén bằng cửa sổ LZ4 và bản Parquet gốc đã phân cụm sẵn theo trình tự thu thập. \textbf{Trả lời RQ1 (kèm điều kiện):} Trên tập ClickBench 30M~dòng dạng hẹp 44~B và bộ lọc W1--W3, khóa \texttt{ORDER BY} quyết định trực tiếp thuật toán duyệt chỉ mục và phạm vi cắt tỉa; đặt \texttt{CounterID} đứng đầu tối ưu cho lọc website/kết hợp (W1/W3), đặt \texttt{EventDate} đứng đầu tối ưu cho quét dải ngày toàn bảng (W2), còn khi lọc cột ngoài khóa (W4) mọi biến thể khóa đều mất tác dụng cắt tỉa (0\% pruning).
 \end{enumerate}
 
 \section{Thực nghiệm E2 --- \texorpdfstring{\texttt{index\_granularity}}{index\_granularity}: thiết kế, kết quả và chi phí chỉ mục}
@@ -943,9 +926,9 @@ $\boldsymbol{g}$ & \textbf{Marks ước tính / Thực tế} & \textbf{\texttt{p
 \subsection{Phân tích điểm cân bằng và trả lời RQ2}
 \begin{enumerate}
     \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Kết quả âm ở $g = 2.048$ và bằng chứng thống kê 15/15~cặp:} Giảm $g$ từ 8.192 xuống 2.048 cắt giảm \texttt{read\_\allowbreak{}rows} lần lượt 16,7\% (W1: $49.152 \rightarrow 40.960$), 11,1\% (W2: $14{,}38\text{M} \rightarrow 12{,}78\text{M}$) và 62,5\% (W3: $16.384 \rightarrow 6.144$), nhưng độ trễ trung vị lại nhích nhẹ (W1: $3{,}149 \rightarrow 3{,}750~\text{ms}$; W3: $3{,}347 \rightarrow 3{,}598~\text{ms}$). Nguyên nhân là với bộ lọc hẹp, lượng dữ liệu đọc ở cả hai mức chỉ khoảng vài chục đến vài trăm KiB đã nằm gọn trong RAM cache; ngược lại danh sách mốc phình gấp 4~lần ($14.649$ vs $3.663$ marks) làm tăng bước tìm kiếm nhị phân và số lần mở/điều phối marks (20 vs 6~marks ở W1). Hơn nữa, kiểm định Mann--Whitney~U hai phía trên cả 15/15~cặp giữa $g \in \{2.048;\, 8.192;\, 32.768\}$ qua W0--W4 đều cho $p \in [0{,}121;\, 1{,}000] > 0{,}05$ (cụ thể $g=2.048$ vs $8.192$: $p = 0{,}483 / 0{,}627 / 1{,}000 / 0{,}315 / 0{,}581$; $g=32.768$ vs $8.192$: $p = 0{,}121 / 0{,}858 / 0{,}740 / 0{,}316 / 0{,}685$), bác bỏ hoàn toàn giả thuyết thay đổi $g$ cải thiện độ trễ trên bảng hẹp 44~B. Riêng W4 chậm gấp $2{,}2{\times}$ W0 ($87{,}4$ vs $38{,}8~\text{ms}$) do phải đọc lượng dữ liệu logic lớn gấp 3~lần (180 vs 60~MB) và đẩy 6,19M~dòng qua hàm \texttt{sum()}.
+    \item \textbf{Kết quả âm ở $g = 2.048$ và bằng chứng thống kê 15/15~cặp:} Giảm $g$ từ 8.192 xuống 2.048 cắt giảm \texttt{read\_\allowbreak{}rows} lần lượt 16,7\% (W1: $49.152 \rightarrow 40.960$), 11,1\% (W2: $14{,}38\text{M} \rightarrow 12{,}78\text{M}$) và 62,5\% (W3: $16.384 \rightarrow 6.144$), nhưng độ trễ trung vị lại nhích nhẹ (W1: $3{,}149 \rightarrow 3{,}750~\text{ms}$; W3: $3{,}347 \rightarrow 3{,}598~\text{ms}$). Nguyên nhân là với bộ lọc hẹp, lượng dữ liệu đọc ở cả hai mức chỉ khoảng vài chục đến vài trăm KiB đã nằm gọn trong RAM cache; ngược lại danh sách mốc phình gấp 4~lần ($14.649$ vs $3.663$ marks) làm tăng bước tìm kiếm nhị phân và số lần mở/điều phối marks (20 vs 6~marks ở W1). Hơn nữa, kiểm định Mann--Whitney~U hai phía trên toàn bộ 15/15~cặp (3~cặp độ mịn ${\times}$ 5~workload) giữa $g \in \{2.048;\, 8.192;\, 32.768\}$ đều cho $p \in [0{,}121;\, 1{,}000] > 0{,}05$ (cụ thể $g=2.048$ vs $8.192$: $p = 0{,}483 / 0{,}627 / 1{,}000 / 0{,}315 / 0{,}581$; $g=32.768$ vs $8.192$: $p = 0{,}121 / 0{,}858 / 0{,}740 / 0{,}316 / 0{,}685$; 5~cặp đối chứng $2.048$ vs $32.768$ cũng đều đạt $p > 0{,}05$ trong khoảng nêu trên), không ủng hộ giả thuyết thay đổi $g$ cải thiện độ trễ trên lược đồ hẹp 44~B trong cấu hình \texttt{FORMAT Null} ấm RAM. Riêng W4 chậm gấp $2{,}2{\times}$ W0 ($87{,}4$ vs $38{,}8~\text{ms}$) do phải đọc lượng dữ liệu logic lớn gấp 3~lần (180 vs 60~MB) và đẩy 6,19M~dòng qua hàm \texttt{sum()}.
     \item \textbf{Chi phí lưu trữ chỉ mục và hiện tượng nén gọn thêm 9,74~MiB ở $g = 32.768$ (Bảng~\ref{tab:e2_storage}):} Hiệu số giữa tổng dung lượng bảng và dữ liệu nén (0,244 / 0,101 / 0,034~MiB) khớp sát dung lượng \texttt{marks\_\allowbreak{}bytes} (251.092 / 103.008 / 33.161~B). Khi số marks tăng $4{\times}$, bộ nhớ RAM khóa chính tăng đúng $4{,}00{\times}$ ($21.978 \rightarrow 87.894~\text{B}$) nhưng \texttt{marks\_\allowbreak{}bytes} trên đĩa chỉ tăng $2{,}44{\times}$ nhờ nén offset liền kề. Đặc biệt, tại $g = 32.768$, dữ liệu cột nén giảm $\approx 9{,}74~\text{MiB}$ ($\approx 2\%$, còn 488,362~MiB) vì MergeTree chỉ chốt khối nén tại ranh giới granule khi dữ liệu vượt ngưỡng 64~KiB (\texttt{min\_\allowbreak{}compress\_\allowbreak{}block\_\allowbreak{}size}): hạt 32.768 gom được khối lớn hơn ($\approx 128\text{--}256~\text{KiB}$) giúp LZ4 tìm thêm nhiều mẫu lặp và giảm số lượng header khối.
-    \item \textbf{Trả lời RQ2:} Với lược đồ hẹp 44~B/dòng, \textbf{$g = 8.192$} giữ điểm cân bằng tối ưu (3,15--3,35~ms; pruning W2 $> 52\%$; phụ phí chỉ 21,5~KiB RAM + 100,6~KiB marks $\approx 0{,}02\%$ bảng). Độ mịn nhỏ hơn ($g = 2.048$ hay $g = 256$ ở \textbf{Chương~5}) chỉ mang lại cải thiện thực sự khi bản ghi chứa cột rộng hoặc trạng thái phác thảo cỡ vài KiB/dòng.
+    \item \textbf{Trả lời RQ2 (kèm điều kiện):} Trong điều kiện bảng hẹp 44~B/dòng (1~hạt $\approx 360~\text{KiB}$ khớp dải khối nén 64~KiB--1~MiB) và dữ liệu nóng RAM, mặc định \textbf{$g = 8.192$} đã là điểm cân bằng hợp lý (3,15--3,35~ms; phụ phí chỉ $\approx 0{,}02\%$ bảng). Không nên suy diễn rằng $g = 8.192$ tối ưu cho mọi bảng ClickHouse: khi bản ghi chứa cột rộng hoặc trạng thái phác thảo vài KiB/dòng (như cột HLL ở \textbf{Chương~5}), hạt nhỏ hơn mới phát huy rõ rệt hiệu quả giải nén.
 \end{enumerate}
 
 \section{Thực nghiệm E3 --- Kích thước lô INSERT và hợp nhất part nền}
@@ -988,64 +971,55 @@ Thực nghiệm~E3 nạp 30M~dòng (RowBinary 44~B/dòng, khóa $K_1$, $g = 8.19
     \item \textbf{Lợi ích cận biên giảm dần và chi phí \texttt{fsync}:} Tăng cỡ lô từ 10.000 lên 100.000~dòng cắt giảm $T_{\text{ACK}}$ trung bình tới 58,7\% ($343{,}07 \rightarrow 141{,}54~\text{s}$); nâng tiếp lên 1.000.000~dòng giảm thêm 30,4\% (còn $98{,}51~\text{s}$), nâng tốc độ nạp $\text{TB}(Q)$ lên $4{,}44{\times}$ ($92.529 \rightarrow 410.617~\text{dòng/s}$). Việc giảm số lần gọi HTTP và ép xả đĩa \texttt{fsync\_\allowbreak{}after\_\allowbreak{}insert = 1} từ 3.000 xuống 30~lần giúp pha sắp xếp trong RAM và nén LZ4 bất biến trở thành chi phí chi phối chính~\cite{S9}.
     \item \textbf{Hợp nhất nền song song, chuyển đổi Compact$\rightarrow$Wide và đọc lặp $\Sigma r / N$:} Hệ số $\Sigma r / N$ sụt liên tiếp $4{,}517 \rightarrow 2{,}483 \rightarrow 1{,}000$ (ứng với 135,52M, 74,50M và 30,00M~lượt dòng bị đọc lại trong \texttt{MergeParts}). Dù lô 10k tạo 3.000~\texttt{NewPart}, tại thời điểm ACK chỉ còn trung bình 11,11~active parts do bể luồng nền đã merge liên hoàn suốt 5,7~phút nạp (tiêu tốn 76,761~s $\Sigma\text{dur}$), còn lô 1M giảm tối đa các tầng gộp trung gian (12,505~s)~\cite{S5}. Sau khi ổn định, cả 3~cỡ lô hội tụ dung lượng chỉ lệch 0,177\% (499,064--499,949~MiB; khác biệt nhỏ đến từ bước chuyển Compact$\rightarrow$Wide qua ngưỡng 10~MiB và số part còn lại, chưa tính inactive parts chờ xóa).
     \item \textbf{Độ phân tán VHDX ($\text{CV} = 43{,}6\%$) và kiểm định Mann--Whitney~U:} Mức chênh giữa $\text{TB}(Q) = 410.617$ và $30\text{M}/98{,}51 = 304.538~\text{dòng/s}$ phản ánh bất đẳng thức Jensen đối với $1/T$ khi phân bố thời gian giữa các đợt bị lệch trên đĩa ảo VHDX 5,65~GiB RAM. Kiểm định Mann--Whitney~U ($n = 9$) xác nhận khác biệt có ý nghĩa thống kê rất cao giữa $10\text{k} \rightarrow 100\text{k}$ ($p = 0{,}00008$) và $10\text{k} \rightarrow 1\text{M}$ ($p = 0{,}00014$), nhưng \textbf{không đạt ý nghĩa ở ngưỡng 5\% giữa $100\text{k}$ và $1\text{M}$} ($U = 23{,}0$, $p = 0{,}137 > 0{,}05$): gom lô lên 1M giảm tất định công việc merge nền ($\Sigma r / N$ giảm một nửa), song $T_{\text{ACK}}$ chưa tách biệt chắc chắn dưới dao động bộ đệm.
-    \item \textbf{Đánh đổi bộ nhớ đệm \& độ trễ gom lô đầu phát (\textit{Producer Buffering Delay}):} Ba cỡ lô tương ứng payload 0,42 / 4,20 / 41,96~MiB/yêu cầu. Giả định dòng sự kiện đều với tốc độ $\lambda = 10.000~\text{dòng/s}$, thời gian trễ gom lô trung bình là $(B - 1)/(2\lambda)$ --- tới $\approx 5~\text{s}$ ở lô 100k và $\approx 50~\text{s}$ ở lô 1M --- mâu thuẫn trực tiếp với yêu cầu thời gian thực $< 1{,}5~\text{s}$ sẽ được giải quyết bằng kiến trúc luồng tại \textbf{Chương~5}.
+    \item \textbf{Đánh đổi bộ nhớ đệm \& giới hạn áp dụng lô 1M (\textit{Producer Buffering Delay}):} Ba cỡ lô tương ứng payload 0,42 / 4,20 / 41,96~MiB/yêu cầu. \textbf{Trả lời RQ3:} Trên môi trường nạp ngoại tuyến \texttt{laptop\_i5}, lô 1M tối ưu cho băng thông và triệt tiêu merge lặp ($\Sigma r / N = 1{,}000$), nhưng với dòng sự kiện đều tốc độ $\lambda = 10.000~\text{dòng/s}$, độ trễ gom lô trung bình $(B - 1)/(2\lambda)$ lên tới $\approx 5~\text{s}$ (lô 100k) và $\approx 50~\text{s}$ (lô 1M) --- hoàn toàn không phù hợp nếu hệ thống yêu cầu độ tươi mới $< 1{,}5~\text{s}$ (sẽ xử lý ở \textbf{Chương~5}).
 \end{enumerate}
 
-\section{Thời gian ước tính, số đo thực tế và giới hạn}
+\section{Giới hạn mở rộng của MergeTree: Phi tuyến khi nạp, Lọc ngoài khóa và Bảo vệ RAM}
 
-\subsection{Mô hình, hiệu chỉnh và đối chiếu Estimate vs. Actual}
-\begin{itemize}
-    \setlength{\itemsep}{3pt}
-    \setlength{\parskip}{0pt}
-    \setlength{\parsep}{0pt}
-    \item \textbf{Mô hình SELECT (E1 Holdout trên \texttt{laptop1}):} $T_{\text{est, ms}} = \alpha + \beta \times R_{\text{est}}$ ($\alpha, \beta \ge 0$), hiệu chỉnh từ 1M, 3M, 10M với $R_{\text{est}}$ từ \texttt{EXPLAIN ESTIMATE}~\cite{S7} và đóng băng hệ số trước khi chạy holdout 30M (Bảng~\ref{tab:e1_forecast}, Hình~\ref{fig:fig3_3}a). Đường cơ sở đối chứng là ngoại suy tỷ lệ ngây thơ từ mốc 10M. Mô hình $\alpha + \beta R_{\text{est}}$ đạt $\text{MAE} = 1{,}88~\text{ms}$ (1,8829~ms) và $\text{Median APE} = 7{,}38\%$ (1,34\%--14,39\%), giảm 5,5${\times}$ sai số so với ngoại suy ngây thơ (Naive $\text{MAE} = 10{,}37~\text{ms}$, $\text{Mean APE} = 46{,}87\%$).
-    \item \textbf{Mô hình nạp E3 (Phân tích hồi cứu trên \texttt{laptop\_\allowbreak{}i5}):} $T_{\text{est}}(N, B) = (N / N_0) \times \bar{T}_{\text{thử}}(N_0, B)$ ($N_0 = 1\text{M}$, $N = 30\text{M}$) giữ đủ 3~lượt pilot mỗi cỡ lô, kể cả ca đầu 10k mất 17,993~s (Bảng~\ref{tab:e3_forecast}, Hình~\ref{fig:fig3_3}b).
-\end{itemize}
+\subsection{Đối chiếu quy mô 1M--10M lên 30M và Giới hạn ngoại suy pha nạp}
+Để kiểm tra khả năng ngoại suy hiệu năng của MergeTree từ dữ liệu nhỏ lên 30M~dòng, báo cáo đối chiếu mô hình \texttt{SELECT} ($T_{\text{est}} = \alpha + \beta R_{\text{est}}$ từ \texttt{EXPLAIN ESTIMATE}~\cite{S7} hiệu chỉnh trên 1M--10M rồi đánh giá holdout 30M) với ngoại suy tuyến tính $30{\times}$ cho pha nạp E3 (Bảng~\ref{tab:e1_forecast}--\ref{tab:e3_forecast}, Hình~\ref{fig:fig3_3} và Bảng~\ref{tab:theory_vs_e3}). Kết quả rút ra một quy luật rõ ràng: \textbf{pha đọc \texttt{SELECT} bám quy luật gần tuyến tính theo \texttt{read\_\allowbreak{}rows}} ($\text{MAE} = 1{,}88~\text{ms}$, giảm $5{,}5{\times}$ sai số so với ngoại suy ngây thơ từ 10M; riêng các ca đọc 8k--41k~dòng chạm ngưỡng cố định HTTP/pipeline nên $\beta \rightarrow 0$ với sai số $\le 0{,}42~\text{ms}$), trái lại \textbf{pha nạp \texttt{INSERT} mang bản chất phi tuyến mạnh} ($\text{MAPE} = 46{,}27\%$, luôn dự báo thiếu $-30{,}88\%$ đến $-65{,}95\%$) do merge nền ($\Sigma r/N$: $0\text{--}0{,}60 \rightarrow 1{,}000\text{--}4{,}517$), chuyển đổi Compact$\rightarrow$Wide, số lần \texttt{fsync} và áp lực bộ đệm 5,65~GiB RAM (khớp \textit{in-sample} \mbox{\texttt{Tat\_ca\_27\_case.csv}} cho $\beta_0 = 106{,}44~\text{s}$, $\beta_1 = 79{,}22~\text{ms/req}$, MAPE nội bộ 6,26\%).
 
 \begin{table}[!htb]
 \centering
 \scriptsize
-\renewcommand{\arraystretch}{1.12}
-\caption[Đối chiếu Ước tính vs. Thực đo SELECT ở quy mô Holdout 30M (E1)]{Đối chiếu Ước tính và Thực đo (Estimate vs. Actual) truy vấn \texttt{SELECT} ở quy mô Holdout 30M trong Thực nghiệm~E1 (mô hình $\alpha + \beta \cdot R_{\text{est}}$ vs. ngoại suy ngây thơ, máy \texttt{laptop1})}
+\renewcommand{\arraystretch}{1.1}
+\caption[Đối chiếu Ước tính vs. Thực đo SELECT ở quy mô Holdout 30M (E1)]{Đối chiếu Ước tính và Thực đo \texttt{SELECT} ở quy mô Holdout 30M trong Thực nghiệm~E1 (mô hình $\alpha + \beta \cdot R_{\text{est}}$ vs. ngoại suy ngây thơ, máy \texttt{laptop1})}
 \label{tab:e1_forecast}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccccp{5.8cm}}
 \toprule
-\textbf{\begin{tabular}[c]{@{}l@{}}Case /\\Key\end{tabular}} & \textbf{\begin{tabular}[c]{@{}l@{}}$R_{\text{est}}$\\(dòng)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$R^2$\\hiệu chỉnh\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Ngây thơ\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Ước tính\\$\alpha + \beta R$ (ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Thực đo\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Sai số\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}APE\\(\%)\end{tabular}} & \textbf{Nguyên nhân khả dĩ (Possible Causes)} \\
+\textbf{\begin{tabular}[c]{@{}l@{}}Case /\\Key\end{tabular}} & \textbf{\begin{tabular}[c]{@{}l@{}}$R_{\text{est}}$\\(dòng)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$R^2$\\hiệu chỉnh\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Ngây thơ\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Ước tính\\$\alpha + \beta R$ (ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Thực đo\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Sai số\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}APE\\(\%)\end{tabular}} & \textbf{Nguyên nhân chính} \\
 \midrule
 W0 / $K_0$ & 30.000.000 & 1,000 & 33,38 & 24,33 & 21,40 & +2,93 & 13,71\% & Nén 30M tốt hơn (0,433 vs 0,460 ở 10M) + cache RAM 15,2~GiB \\
-W0 / $K_1$ & 30.000.000 & 1,000 & 32,42 & 23,07 & 20,93 & +2,14 & 10,24\% & Nén 30M cải thiện + phân bổ chi phí 4~luồng hiệu quả hơn \\
-W0 / $K_2$ & 30.000.000 & 0,977 & 32,50 & 23,18 & 21,59 & +1,59 & 7,38\% & Nén cải thiện và bộ đệm warm-repeat giảm chi phí thực theo dòng \\
+W0 / $K_1$ & 30.000.000 & 1,000 & 32,42 & 23,07 & 20,93 & +2,14 & 10,24\% & Nén 30M cải thiện + phân bổ chi phí 4~luồng \\
+W0 / $K_2$ & 30.000.000 & 0,977 & 32,50 & 23,18 & 21,59 & +1,59 & 7,38\% & Nén cải thiện và bộ đệm \textit{warm-repeat} \\
 \midrule
-W1 / $K_0$ & 30.000.000 & 0,996 & 40,76 & 30,81 & 26,94 & +3,87 & 14,39\% & Quét 3~cột (180~MB) hưởng lợi mạnh từ nén 30M (2,31${\times}$) \& OS cache \\
+W1 / $K_0$ & 30.000.000 & 0,996 & 40,76 & 30,81 & 26,94 & +3,87 & 14,39\% & Quét 3~cột (180~MB) hưởng lợi từ nén 30M (2,31${\times}$) \\
 W1 / $K_1$ & 49.152 & 0,965 & 7,10 & 3,89 & 3,47 & +0,42 & 12,11\% & Chỉ 6~marks: lệch +0,42~ms nhỏ nhưng mẫu số 3,47~ms đẩy APE \\
-W1 / $K_2$ & 222.080 & 0,001 & 6,36 & 5,43 & 5,09 & +0,34 & 6,65\% & Khoảng $R_{\text{est}}$ hẹp (148k--186k), nhiễu HTTP lấn át hệ số góc ($R^2 = 0{,}001$) \\
+W1 / $K_2$ & 222.080 & 0,001 & 6,36 & 5,43 & 5,09 & +0,34 & 6,65\% & Khoảng $R_{\text{est}}$ hẹp, nhiễu HTTP lấn át hệ số góc \\
 \midrule
-W2 / $K_0$ & 30.000.000 & 0,999 & 42,18 & 30,02 & 28,83 & +1,20 & 4,16\% & Ngoại suy 10M$\rightarrow$30M; phân bổ chi phí khởi tạo theo quy mô tốt hơn \\
-W2 / $K_1$ & 14.377.856 & 1,000 & 31,14 & 20,59 & 20,87 & $-$0,28 & 1,34\% & Chính xác nhất (1,34\%); 134~ranges rời rạc làm thực đo nhích +0,28~ms \\
-W2 / $K_2$ & 11.468.800 & 0,959 & 26,79 & 15,88 & 15,47 & +0,40 & 2,60\% & 1~range tuần tự lớn (11,47M) bám sát đường hồi quy 1M--10M \\
+W2 / $K_0$ & 30.000.000 & 0,999 & 42,18 & 30,02 & 28,83 & +1,20 & 4,16\% & Ngoại suy 10M$\rightarrow$30M; phân bổ overhead khởi tạo \\
+W2 / $K_1$ & 14.377.856 & 1,000 & 31,14 & 20,59 & 20,87 & $-$0,28 & 1,34\% & Chính xác nhất (1,34\%); 134~ranges rời rạc \\
+W2 / $K_2$ & 11.468.800 & 0,959 & 26,79 & 15,88 & 15,47 & +0,40 & 2,60\% & 1~range tuần tự lớn (11,47M) bám sát hồi quy 1M--10M \\
 \midrule
-W3 / $K_0$ & 30.000.000 & 0,997 & 44,15 & 31,84 & 31,03 & +0,80 & 2,59\% & Quét tuần tự 4~cột ổn định ($R^2 = 0{,}997$), nén 30M giảm nhẹ độ dốc \\
-W3 / $K_1$ & 16.384 & 0,009 & 4,43 & 4,43 & 4,17 & +0,26 & 6,26\% & 8k--16k~dòng chạm trần chi phí cố định $\approx$~4~ms, nhiễu IQR chi phối $R^2$ \\
-W3 / $K_2$ & 40.960 & 0,000 & 6,02 & 4,69 & 4,87 & $-$0,18 & 3,79\% & \texttt{boundary\_\allowbreak{}fit=True} ($\beta = 0$ do NNLS); 4~ranges rời rạc gây trễ nhẹ \\
+W3 / $K_0$ & 30.000.000 & 0,997 & 44,15 & 31,84 & 31,03 & +0,80 & 2,59\% & Quét tuần tự 4~cột ổn định ($R^2 = 0{,}997$) \\
+W3 / $K_1$ & 16.384 & 0,009 & 4,43 & 4,43 & 4,17 & +0,26 & 6,26\% & Chạm trần chi phí cố định $\approx$~4~ms \\
+W3 / $K_2$ & 40.960 & 0,000 & 6,02 & 4,69 & 4,87 & $-$0,18 & 3,79\% & NNLS \texttt{boundary\_\allowbreak{}fit=True} ($\beta = 0$); 4~ranges rời rạc \\
 \midrule
-W4 / $K_0$ & 30.000.000 & 0,996 & 63,07 & 49,80 & 44,19 & +5,62 & 12,71\% & 6,19M~dòng qua Aggregating; phân bổ chi phí tốt hơn khi lên 30M \\
-W4 / $K_1$ & 30.000.000 & 0,995 & 60,17 & 47,08 & 43,53 & +3,55 & 8,16\% & Cùng W4/$K_0$: nén 30M và đa luồng hạ dốc thực tế dưới đường ngoại suy \\
+W4 / $K_0$ & 30.000.000 & 0,996 & 63,07 & 49,80 & 44,19 & +5,62 & 12,71\% & 6,19M~dòng qua Aggregating; phân bổ chi phí ở 30M \\
+W4 / $K_1$ & 30.000.000 & 0,995 & 60,17 & 47,08 & 43,53 & +3,55 & 8,16\% & Nén 30M và đa luồng hạ dốc dưới ngoại suy \\
 W4 / $K_2$ & 30.000.000 & 1,000 & 62,25 & 49,39 & 44,75 & +4,64 & 10,38\% & Sai số dương hệ thống ở các ca quét đủ 30M~dòng \\
 \midrule
-\textbf{Tổng hợp ($n=15$)} & Hồi quy 1M--10M $\rightarrow$ 30M & --- & \textbf{MAE 10,37} & \textbf{MAE = 1,88} & \textbf{Med APE 7,38\%} & \textbf{TB +1,82~ms} & \textbf{1,34\%--14,39\%} & \textbf{Giảm 5,5${\times}$ MAE so với ngoại suy ngây thơ (Naive Mean APE 46,87\%)} \\
+\textbf{Tổng hợp ($n=15$)} & Hồi quy 1M--10M $\rightarrow$ 30M & --- & \textbf{MAE 10,37} & \textbf{MAE = 1,88} & \textbf{Med APE 7,38\%} & \textbf{TB +1,82~ms} & \textbf{1,34\%--14,39\%} & \textbf{Giảm 5,5${\times}$ MAE so với ngoại suy ngây thơ (46,87\%)} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\vspace{0.15cm}
-\noindent\textbf{Giải thích nguyên nhân sai số mô hình SELECT~E1 (Bảng~\ref{tab:e1_forecast} \& Hình~\ref{fig:fig3_3}a):} 9~ca quét trọn 30M đều cho sai số dương nhẹ $+0{,}80\text{--}5{,}62~\text{ms}$ vì tỷ lệ nén LZ4 cải thiện dần $0{,}630 \rightarrow 0{,}433$ từ 1M lên 30M và toàn bộ bảng $\approx 522~\text{MiB}$ nằm gọn trong RAM 15,2~GiB; riêng các ca đọc ít ($K_1$/W3, $K_2$/W1, $K_2$/W3) có $R^2$ thấp do nhiễu IQR lấn át biến thiên 8k--41k~dòng, kích hoạt NNLS \texttt{boundary\_\allowbreak{}fit = True} với sai số thực $\le 0{,}42~\text{ms}$.
-
 \begin{figure}[!htb]
     \centering
     \IfFileExists{fig3_3.png}{
-        \includegraphics[width=0.94\textwidth,height=0.31\textheight,keepaspectratio]{fig3_3.png}
+        \includegraphics[width=0.94\textwidth,height=0.30\textheight,keepaspectratio]{fig3_3.png}
     }{
         \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.8cm}\textbf{[Chèn Hình 3.3 -- tệp \texttt{fig3\_\allowbreak{}3.png}]}\vspace{0.8cm}}}
     }
@@ -1056,35 +1030,27 @@ W4 / $K_2$ & 30.000.000 & 1,000 & 62,25 & 49,39 & 44,75 & +4,64 & 10,38\% & Sai 
 \begin{table}[!htb]
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{1.15}
-\caption[Đối chiếu hồi cứu thời gian nạp E3 trên máy laptop\_i5]{Đối chiếu hồi cứu thời gian nạp E3 trên máy \texttt{laptop\_i5} (từ trung bình 3~lượt pilot 1M nhân hệ số 30${\times}$ so với trung bình thực đo 9~lượt 30M ở Bảng~\ref{tab:e3_results})}
+\renewcommand{\arraystretch}{1.12}
+\caption[Đối chiếu hồi cứu thời gian nạp E3 trên máy laptop\_i5]{Đối chiếu hồi cứu thời gian nạp E3 trên máy \texttt{laptop\_i5} (3~lượt pilot 1M nhân 30${\times}$ so với thực đo 9~lượt 30M ở Bảng~\ref{tab:e3_results})}
 \label{tab:e3_forecast}
 \begin{tabularx}{\textwidth}{>{\raggedleft\arraybackslash\bfseries}p{2.2cm} >{\raggedright\arraybackslash}X >{\raggedleft\arraybackslash}p{2.5cm} >{\raggedleft\arraybackslash}p{2.5cm} >{\raggedleft\arraybackslash}p{2.3cm} >{\raggedleft\arraybackslash}p{2.0cm}}
 \toprule
 \textrm{\textbf{Cỡ lô (dòng)}} & \textbf{Pilot 1M TB (s)} & \textbf{Ước tính 30${\times}$Pilot (s)} & \textbf{Thực đo 30M $T_{\text{ACK}}$ (s)} & \textbf{Sai số có dấu (s)} & \textbf{APE (\%)} \\
 \midrule
 10.000 & 7,905 (gồm ca đầu 17,993~s) & 237,15 & 343,07 & $-$105,93 & 30,88\% \\
-\addlinespace[4pt]
 100.000 & 2,737 (1~merge; $\Sigma r / N = 0{,}60$) & 82,10 & 141,54 & $-$59,44 & 42,00\% \\
-\addlinespace[4pt]
 1.000.000 & 1,118 (1~part; $\Sigma r / N = 0{,}00$) & 33,54 & 98,51 & $-$64,96 & 65,95\% \\
 \midrule
-\textbf{Tổng hợp ($n = 3$ cỡ lô)} & --- & --- & --- & \textbf{MAE = 76,78~s} & \textbf{MAPE = 46,27\%} \\
+\textbf{Tổng hợp ($n = 3$)} & --- & --- & --- & \textbf{MAE = 76,78~s} & \textbf{MAPE = 46,27\%} \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\vspace{0.15cm}
-\noindent\textbf{Bản chất phi tuyến pha nạp E3 ($\text{MAE} = 76{,}78~\text{s}$, $\text{MAPE} = 46{,}27\%$):} Ngoại suy $30{\times}$ từ pilot 1M luôn dự báo thiếu ($-30{,}88\%$ đến $-65{,}95\%$) do merge nền ($\Sigma r/N$: $0\text{--}0{,}60 \rightarrow 1{,}000\text{--}4{,}517$), chuyển đổi Compact$\rightarrow$Wide, 300--3.000~\texttt{fsync} và áp lực bộ đệm 5,65~GiB RAM trên VHDX. Khớp hồi quy nội bộ (\textit{in-sample} 27~lượt \mbox{\texttt{Tat\_ca\_27\_case.csv}}) $T_{\text{est}}(30\text{M}, B) = \beta_0 + \beta_1 (30\text{M}/B)$ cho $\beta_0 = 106{,}44~\text{s}$, $\beta_1 = 79{,}22~\text{ms/req}$ (MAPE nội bộ 6,26\%, tiệm cận sàn đĩa ảo $\approx 106~\text{s}$); kiểm chứng ngoài mẫu đòi hỏi bổ sung các cỡ lô trung gian $B = 250\text{k}/500\text{k}$.
-
-\subsection{Chẩn đoán bổ sung và Tổng hợp giới hạn}
-Kiểm tra \texttt{EXPLAIN ANALYZE} riêng trên bảng 30M ổn định 5~parts ghi nhận 58,37~ms (full scan) và 11,48~ms (\texttt{CounterID=3258}; trong khi \texttt{SELECT} thường ghi 25~ms và 3~ms, đọc 30M và 73.728~dòng), còn ở W2 giữa lúc ACK (10~parts) và ổn định (5~parts) lượng đọc giữ ổn định ($1.788 \rightarrow 1.787$~marks). Bảng~\ref{tab:theory_vs_e3} đúc kết bằng chứng và giới hạn E3.
 
 \begin{table}[!htb]
 \centering
 \scriptsize
 \renewcommand{\arraystretch}{1.08}
-\caption{Đối chiếu lý thuyết ở Mục~2.5 với kết quả E3}
+\caption{Đối chiếu lý thuyết ở Mục~2.5 với kết quả E3 và các giới hạn quan sát}
 \label{tab:theory_vs_e3}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{4.8cm} >{\raggedright\arraybackslash}X}
 \toprule
@@ -1094,28 +1060,24 @@ Hợp nhất nền (\S~2.5.1) & Nhật ký \texttt{MergeParts}, parts lúc ACK/�
 Cỡ lô \& tốc độ (\S~2.5.1) & $T_{\text{ACK}}$~TB: 343,07 / 141,54 / 98,51~s. & Lô lớn nạp nhanh hơn ($p \le 0{,}00014$ vs 10k). \\
 Công việc merge \& đĩa & $\Sigma r/N$: $4{,}517 \rightarrow 1{,}000$; đĩa lệch 0,177\%. & Chưa đo đỉnh đĩa tạm hay byte ghi SSD. \\
 Chờ gom lô \& RAM & Tính lý thuyết $(B-1)/(2\lambda)$ và cỡ payload. & Chưa đo đỉnh RAM lúc nạp hay trễ đầu-cuối. \\
-Dự báo thời gian (\S~3.6) & E1: MAE 1,88~ms; E3: MAPE 46,27\%. & E1 đã kiểm holdout 30M; E3 chỉ hồi cứu. \\
+Dự báo thời gian (\S~3.6.1) & E1: MAE 1,88~ms; E3: MAPE 46,27\%. & E1 đã kiểm holdout 30M; E3 chỉ hồi cứu. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\needspace{5\baselineskip}
-\subsection{Tổng hợp liên kết cơ chế giữa E1, E2 và E3}
-Kết hợp đồng thời 3~thực nghiệm có kiểm soát rút ra quy luật thiết kế liên thông cho động cơ MergeTree: (1)~\textbf{khóa sắp xếp \texttt{ORDER BY}} (E1) đóng vai trò quyết định cấp độ thô nhất --- đặt đúng cột tiền tố cho phép \textit{Binary Search} cắt tới 99,84\%--99,95\% dữ liệu và tăng tốc $7{,}76{\times}$, nhưng nếu thiếu cột đứng đầu hoặc truy vấn ngoài khóa thì mọi mật độ hạt đều vô tác dụng; (2)~\textbf{tham số \texttt{index\_\allowbreak{}granularity}} (E2) cần được nhìn cùng kích thước hàng logic và bộ lọc hai pha \texttt{PREWHERE}: trên bảng hẹp 44~B/dòng, $g = 8.192$ đã tối ưu vì 1~hạt ($\approx 360~\text{KiB}$ logic) trùng khớp dải kích thước khối nén 64~KiB--1~MiB, trong khi giảm $g$ xuống 2.048 chỉ phình danh sách \textit{marks} gấp 4~lần mà không cải thiện độ trễ ($p \ge 0{,}315$); trái lại khi mỗi dòng phình lên cỡ vài KiB ở Chương~5, hạt nhỏ giúp cắt chi phí giải nén dư thừa; và (3)~\textbf{kích thước lô ghi và hợp nhất nền} (E3) chi phối sức khỏe vận hành dài hạn: chèn lô quá nhỏ gây bão part và đẩy đọc lặp $\Sigma r / N$ lên 4,517, còn việc chuyển phần tiền tổng hợp vào Streaming MV sẽ tạo cầu nối lý tưởng cho tải luồng liên tục.
-
-\subsection{Kiểm chứng mở rộng: Skipping Index, Projection và External Spill (máy \texttt{laptop1})}
-Để lấp khoảng trống các phân hệ chưa kiểm chứng trong Bảng~\ref{tab:ch_subsystems} và giải quyết bài toán lọc cột ngoài khóa W4 (\texttt{RegionID = 229}), nghiên cứu triển khai phép đo bổ sung trên đúng 30M~dòng của \texttt{keys\_\allowbreak{}30m\_\allowbreak{}k1} tại \texttt{laptop1} (tách database cô lập \texttt{mtr\_\allowbreak{}addon\_\allowbreak{}exp}, $n = 10$~lượt \texttt{FORMAT Null}, 4~luồng~\cite{M6}). Kết quả tại Bảng~\ref{tab:ch3_ext} cho thấy ranh giới kỹ thuật sắc nét:
+\subsection{Giải quyết truy vấn ngoài khóa (Skipping Index, Projection) và Bảo vệ RAM}
+Do \texttt{primary.idx} vô hiệu trước điều kiện ngoài khóa \texttt{ORDER BY} như W4 (\texttt{RegionID = 229}, 20,6\%), báo cáo kiểm chứng thêm các cơ chế mở rộng ngay trên part MergeTree tại máy \texttt{laptop1} (tách database cô lập \texttt{mtr\_\allowbreak{}addon\_\allowbreak{}exp}, $n = 10$~lượt \texttt{FORMAT Null}, 4~luồng~\cite{M6}; kết hợp kiểm tra \texttt{EXPLAIN ANALYZE} ở E3 giữ ổn định $1.788 \rightarrow 1.787$~marks lúc ACK/ổn định). Bảng~\ref{tab:ch3_ext} chứng minh ba giới hạn kỹ thuật rõ ràng:
 \begin{itemize}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Khi nào Data Skipping Index phản tác dụng vs phát huy tác dụng:} Trên \textbf{W4 (\texttt{RegionID = 229})}, do 6.185.519~dòng (20,6\%) phân tán đều trên hầu hết các hạt của khóa \texttt{(\allowbreak{}CounterID, EventDate)}, cặp chỉ mục phụ \texttt{minmax} (2,4~KiB) và \texttt{bloom\_\allowbreak{}filter(0,01)} (1,09~MiB) chỉ loại được đúng 1/3.663~granules (\texttt{read\_\allowbreak{}rows = 29.991.808}), khiến độ trễ tăng từ 50,39 lên \textbf{60,62~ms} (+20,3\%) do tốn chi phí dò Bloom filter. Trái lại, trên giá trị chọn lọc hiếm \textbf{\texttt{RegionID = 106539}} (200~dòng), cặp skip index cắt 97,41\% bảng (\texttt{3.663 $\rightarrow$ 95} granules, 778.240~dòng), rút độ trễ \textbf{3,13${\times}$} (47,01 $\rightarrow$ \textbf{15,04~ms}).
-    \item \textbf{Projection giải quyết W4 ngoài khóa:} \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}order} (\texttt{SELECT * ORDER BY RegionID}) cắt được 79,36\% hạt (756/3.663) đưa W4 xuống \textbf{14,39~ms} (nhanh hơn 3,50${\times}$ nhưng tốn thêm +407,10~MiB đĩa, nâng bảng lên 905,29~MiB); trong khi \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}agg} (\texttt{GROUP BY RegionID}) gom sẵn 30M dòng về đúng 6.834~hàng tổng hợp chỉ nặng \textbf{45,4~KiB} (0,009\% bảng) và giải quyết W4 trong \textbf{7,30~ms} (nhanh hơn \textbf{6,90${\times}$}).
-    \item \textbf{Memory Guard \& External Spill trên 10M dòng (\texttt{GROUP BY WatchID}):} Khi đặt trần RAM \texttt{80~MB} (\texttt{76,29~MiB}) và tắt spill, ClickHouse ngắt ngay truy vấn bằng ngoại lệ \texttt{MEMORY\_\allowbreak{}LIMIT\_\allowbreak{}EXCEEDED} (cần 77,62~MiB) để bảo vệ hệ điều hành. Khi bật \texttt{max\_\allowbreak{}bytes\_\allowbreak{}before\_\allowbreak{}external\_\allowbreak{}group\_\allowbreak{}by = 60~MB} dưới trần \texttt{350~MB}, truy vấn hoàn tất an toàn trong \textbf{1.334,89~ms} (RAM đỉnh 144,70~MiB), xả \textbf{33~tệp tạm} ra đĩa (169,14~MB nén / 181,04~MB giải nén).
+    \item \textbf{Data Skipping Index phản tác dụng với lọc rải đều, hiệu quả với lọc hiếm:} Trên W4 (\texttt{RegionID = 229}), do 6,19M dòng rải khắp mọi granule của \texttt{(\allowbreak{}CounterID, EventDate)}, cặp \texttt{minmax} (2,4~KiB) + \texttt{bloom\_\allowbreak{}filter(0,01)} (1,09~MiB) chỉ loại được 1/3.663~granules, làm độ trễ tăng từ 50,39 lên \textbf{60,62~ms} (+20,3\%) vì phí dò Bloom filter. Trái lại, trên giá trị hiếm \texttt{RegionID = 106539} (200~dòng), cặp này tỉa 97,41\% bảng ($3.663 \rightarrow 95$~granules), rút độ trễ \textbf{3,13${\times}$} ($47{,}01 \rightarrow 15{,}04~\text{ms}$).
+    \item \textbf{Projection khắc phục W4:} \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}order} (\texttt{ORDER BY RegionID}) cắt 79,36\% hạt xuống \textbf{14,39~ms} (nhanh hơn 3,50${\times}$, tốn thêm +407,10~MiB đĩa); còn \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}agg} (\texttt{GROUP BY RegionID}) tiền tổng hợp 30M dòng về 6.834~hàng chỉ tốn \textbf{45,4~KiB} (0,009\% bảng) và đạt \textbf{7,30~ms} (\textbf{6,90${\times}$}).
+    \item \textbf{Memory Guard \& External Spill trên 10M \texttt{GROUP BY WatchID}:} Ép trần RAM 80~MB (76,29~MiB) và tắt spill khiến ClickHouse chặn ngay bằng lỗi \texttt{MEMORY\_\allowbreak{}LIMIT\_\allowbreak{}EXCEEDED} (cần 77,62~MiB). Khi bật spill từ 60~MB dưới trần 350~MB, truy vấn hoàn tất an toàn với 33~tệp tạm (169,14~MB nén / 181,04~MB giải nén; \textit{lưu ý ở \texttt{FORMAT Null}, client kết thúc sau 1.334,89~ms ngay khi nhận EOF, còn \texttt{system.\allowbreak{}query\_\allowbreak{}log} ghi 1.348~ms do tính cả $\approx 13~\text{ms}$ dọn tệp tạm trước khi ghi \texttt{QueryFinish}}).
 \end{itemize}
 
 \begin{table}[!htb]
 \centering
 \small
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.12}
 \caption{Kiểm chứng mở rộng Skipping Index, Projection và External Spill trên \texttt{laptop1} (30M dòng W4 \& 10M \texttt{GROUP BY})}
 \label{tab:ch3_ext}
 \resizebox{\textwidth}{!}{%
@@ -1123,28 +1085,49 @@ Kết hợp đồng thời 3~thực nghiệm có kiểm soát rút ra quy luật
 \toprule
 \textbf{Kịch bản kiểm chứng} & \textbf{Cơ chế kích hoạt} & \textbf{Đĩa phụ trợ} & \textbf{Granules / Dòng đọc} & \textbf{Client Med (IQR) (ms)} & \textbf{Server Med (ms)} & \textbf{Hệ số vs Baseline} \\
 \midrule
-W4 (\texttt{RegionID=229}) Base $K_1$ & Đọc tuần tự 100\% bảng & 0~B (bảng 498,20~MiB) & 3.663 / 30.000.000 & 50,39 (11,42) & 48,5 & $1{,}00{\times}$ \\
+W4 (\texttt{RegionID=229}) Base $K_1$ & Đọc tuần tự 100\% bảng & 0~B (498,20~MiB) & 3.663 / 30.000.000 & 50,39 (11,42) & 48,5 & $1{,}00{\times}$ \\
 W4 + \texttt{minmax} + \texttt{bloom\_\allowbreak{}filter} & Skip Index dò cả 3.663 hạt & +1,09~MiB (+0,22\%) & 3.662 / 29.991.808 & 60,62 (17,09) & 58,5 & $0{,}83{\times}$ (Phản tác dụng) \\
 W4 + \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}order} & Binary Search trên \texttt{RegionID} & +407,10~MiB (+81,7\%) & 756 / 6.193.152 & 14,39 (3,90) & 12,5 & $3{,}50{\times}$ (Nhanh hơn) \\
 W4 + \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}agg} & Tiền tổng hợp \texttt{GROUP BY RegionID} & +45,4~KiB (0,009\%) & 1 / 6.834 & \textbf{7,30 (1,68)} & \textbf{5,5} & \textbf{6,90${\times}$ (Tối ưu nhất)} \\
 \midrule
-Hiếm (\texttt{RegionID=106539}, 200d) & Base $K_1$ (không Skip Index) & 0~B & 3.663 / 30.000.000 & 47,01 (11,31) & 45,5 & $1{,}00{\times}$ \\
+Hiếm (\texttt{RegionID=106539}, 200~dòng) & Base $K_1$ (không Skip Index) & 0~B & 3.663 / 30.000.000 & 47,01 (11,31) & 45,5 & $1{,}00{\times}$ \\
 Hiếm + \texttt{minmax} + \texttt{bloom\_\allowbreak{}filter} & Cắt tỉa 97,41\% hạt thưa & +1,09~MiB & 95 / 778.240 & \textbf{15,04 (3,35)} & \textbf{13,5} & \textbf{3,13${\times}$} \\
 \midrule
-10M \texttt{GROUP BY WatchID} (Guard vs Spill) & Tắt / Bật Spill (\texttt{60~MB}) & 169,14~MB (33 tệp tạm) & 10.000.000 & \textbf{Chặn OOM / 1.334,89} & 1.348 & Đỉnh RAM 144,70~MiB \\
+10M \texttt{GROUP BY WatchID} ($n=1$) & Guard (chặn OOM) / Spill (60~MB) & 169,14~MB (33 tệp tạm) & 10.000.000 & 1.334,89 (Spill) & 1.348 (kèm dọn tệp) & Đỉnh RAM 144,70~MiB \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\section{Tổng kết Chương 3}
-\textbf{Chương~3} đã kiểm chứng thực nghiệm và thống kê phi tham số 3~đặc tính cốt lõi của MergeTree trong nội bộ từng máy (từ hiệu quả cắt tỉa 99,95\% của tiền tố \texttt{ORDER BY}, sự bão hòa ở $g = 8.192$ trên bảng hẹp 44~B đến lợi ích giảm $\Sigma r / N$ khi tăng lô nạp). \textbf{Chương~4} tiếp theo đối chứng trực diện MergeTree với kiến trúc Heap + B-tree/BRIN của PostgreSQL~18.6.
+\noindent\textit{(Ghi chú đồng nhất máy \texttt{laptop1}: Số đo baseline W4/$K_1$ dao động nhẹ giữa E1 Bảng~\ref{tab:e1_results} [43,53~ms, $n=150$], Bảng~\ref{tab:ch3_ext} [50,39~ms, $n=10$] và Bảng~\ref{tab:ch4_duckdb} [52,96~ms, HTTP JSON] do chạy ở các đợt khác nhau dưới biến động xung nhịp/tải nền WSL2; mọi phép đối chứng luôn được tính trong nội bộ cùng đợt chạy).}
+
+\section{Tổng kết Chương 3: Đúc kết quy luật thiết kế MergeTree}
+Bảng~\ref{tab:ch3_synthesis} tổng hợp trực diện kết quả kiểm chứng E1--E3 thành bộ quy tắc thiết kế kèm điều kiện áp dụng trước khi chuyển sang đối chứng với các DBMS khác tại \textbf{Chương~4}.
+
+\begin{table}[!htb]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.14}
+\caption{Tổng hợp phát hiện thực nghiệm và bài học thiết kế từ chuỗi E1--E3 (kèm điều kiện áp dụng)}
+\label{tab:ch3_synthesis}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{5.5cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Cơ chế MergeTree} & \textbf{Phát hiện thực nghiệm cốt lõi} & \textbf{Bài học thiết kế \& Điều kiện áp dụng} \\
+\midrule
+Khóa sắp xếp \texttt{ORDER BY} \& Chỉ mục thưa (E1) & Đặt đúng tiền tố cắt tỉa tới 99,95\% hạt và tăng tốc tới $7{,}76{\times}$ ($p = 0{,}00002$), trong khi \texttt{primary.idx} RAM chỉ tốn 21,46~KiB; lọc ngoài khóa W4 đạt 0\% cắt tỉa trừ khi thêm \texttt{PROJECTION}. & Luôn đặt cột lọc thường xuyên/chọn lọc cao ở tiền tố khóa. Khi bắt buộc lọc cột ngoài khóa có mật độ cao, dùng \texttt{PROJECTION} thay cho Skip Index; chỉ dùng Skip Index cho giá trị hiếm. \\
+\addlinespace[3pt]
+Độ mịn hạt \texttt{index\_\allowbreak{}granularity} (E2) & Trên bảng hẹp 44~B/dòng, $g = 8.192$ đã tối ưu (15/15~cặp có $p \ge 0{,}121$); hạ $g = 2.048$ phình \texttt{primary.idx} $4{\times}$ mà không giảm độ trễ do 1~hạt $\approx 360~\text{KiB}$ khớp khối nén LZ4. & Giữ mặc định $g = 8.192$ cho bảng cột số hẹp. Chỉ hạ $g$ (như $g = 256$ ở Chương~5) khi bảng chứa cột rộng hoặc trạng thái HLL cỡ vài KiB/dòng. \\
+\addlinespace[3pt]
+Kích thước lô \texttt{INSERT} \& Background Merge (E3) & Nạp lô lớn 1M rút 71,3\% thời gian ($p = 0{,}00014$) và hạ đọc lặp merge $\Sigma r / N$ từ $4{,}517 \rightarrow 1{,}000$; nhưng gom lô 1M trên luồng 10k/s trễ tới $\approx 50~\text{s}$. & Tránh chèn từng dòng đơn lẻ hoặc lô quá nhỏ. Với nạp ngoại tuyến hãy gom lô lớn; với bài toán streaming độ tươi mới $< 1{,}5~\text{s}$ phải kết hợp \texttt{Compact Part} + tiền tổng hợp MV (Chương~5). \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % ==================== CHƯƠNG 4 ====================
 \chapter{ĐỐI CHIẾU MERGETREE VỚI POSTGRESQL (HEAP + B-TREE / BRIN)}
 
 \section{Mục tiêu đối chiếu và Bản chất không tương đương vật lý}
-\textbf{Chương~4} (RQ5) đối chiếu trực diện MergeTree với PostgreSQL~18.6 (Heap + BRIN/B-tree) trên cùng tập 30~triệu dòng ClickBench \texttt{hits} (12~cột) và cùng bộ W0--W4 theo 4~trụ cột: kế hoạch truy cập vật lý, dung lượng đĩa/chỉ mục, chi phí chuẩn bị và độ trễ \texttt{SELECT}~\cite{B4, B5}. Hai hệ thống đại diện cho 2~triết lý lưu trữ đối lập (Bảng~\ref{tab:ch4_physical_storage})~\cite{A1, S2, P1}: MergeTree tách từng cột nén độc lập theo hạt 8.192~dòng, duy trì \texttt{ORDER BY} qua hợp nhất nền \textit{k-way merge sort}, nạp \texttt{primary.idx} trong RAM và chỉ giải nén cột truy vấn nhờ tệp \textit{marks}; ngược lại PostgreSQL lưu trọn 12~cột trên trang Heap 8.192~B dưới \texttt{\$PGDATA/\allowbreak{}base/\allowbreak{}<db\_\allowbreak{}oid>/\allowbreak{}}, trong đó mỗi trang gánh \texttt{PageHeaderData} (24~B), \texttt{ItemIdData} (4~B/dòng), \texttt{HeapTupleHeader} (24~B/dòng) và đệm căn lề 8~byte nên tải thô 44~B/dòng nở lên $\approx 80~\text{B/dòng} \Rightarrow 2.289\text{--}2.420~\text{MiB}$ (khớp thực đo 2.417,383~MiB, sai lệch $< 1\%$), cộng chỉ mục đa cột B-tree ước lượng $\approx 200~\text{MiB}$ (thực đo 198,883~MiB)~\cite{P1, P3, P4}. Về cơ chế cắt tỉa và duy trì trật tự: chỉ mục BRIN \texttt{minmax} (\texttt{pages\_\allowbreak{}per\_\allowbreak{}range = 128}) chỉ tóm tắt biên \texttt{min/\allowbreak{}max} cho mỗi dải $128 \times 8~\text{KiB} = 1~\text{MiB}$ ($\approx 12.900$~dòng), buộc đánh dấu \textit{lossy heap blocks} và đọc \textit{recheck} toàn dải khi dữ liệu chưa phân cụm hoàn chỉnh~\cite{P2}; chỉ mục B-tree \mbox{\texttt{(CounterID, EventDate)}} trỏ trực tiếp tới từng bản ghi qua con trỏ TID nhưng phụ thuộc ước lượng độ chọn lọc của bộ tối ưu chi phí~\cite{P3, P4}; còn lệnh \texttt{CLUSTER} chỉ sắp xếp một lần không tự duy trì khi ghi nối tiếp nên thực nghiệm giữ nguyên thứ tự nạp tự nhiên rồi chạy \texttt{VACUUM (\allowbreak{}ANALYZE)} để chuẩn hóa trạng thái trang và thống kê bảng trước khi đo~\cite{P5, P6, P7}.
+Để làm rõ vị thế của MergeTree không chỉ qua bảng lý thuyết ở Chương~1, \textbf{Chương~4} (RQ5) triển khai \textbf{chiến lược đối chứng thực nghiệm 2~tầng} trên cùng tập 30~triệu dòng ClickBench \texttt{hits} (12~cột) và bộ truy vấn W0--W4~\cite{B4, B5}: (i)~\textbf{PostgreSQL~18.6} (Heap + BRIN/B-tree) làm hệ đối chứng chính đại diện cho RDBMS hướng dòng phổ biến nhất; và (ii)~\textbf{DuckDB~2.0.1} (Mục~4.5) làm hệ đối chứng bổ sung cùng kiến trúc hướng cột--vector hóa theo mô hình \textit{embedded}, nhằm trả lời câu hỏi ClickHouse thắng chỉ nhờ lưu trữ cột hay còn nhờ bản sắc MergeTree (các hệ cụm JVM như Druid/Elasticsearch dừng ở đối chiếu cơ chế tại Chương~1 do khác biệt hạ tầng cụm). Hai hệ thống đại diện cho 2~triết lý lưu trữ đối lập (Bảng~\ref{tab:ch4_physical_storage})~\cite{A1, S2, P1}: MergeTree tách từng cột nén độc lập theo hạt 8.192~dòng, duy trì \texttt{ORDER BY} qua hợp nhất nền \textit{k-way merge sort}, nạp \texttt{primary.idx} trong RAM và chỉ giải nén cột truy vấn nhờ tệp \textit{marks}; ngược lại PostgreSQL lưu trọn 12~cột trên trang Heap 8.192~B dưới \texttt{\$PGDATA/\allowbreak{}base/\allowbreak{}<db\_\allowbreak{}oid>/\allowbreak{}}, trong đó mỗi trang gánh \texttt{PageHeaderData} (24~B), \texttt{ItemIdData} (4~B/dòng), \texttt{HeapTupleHeader} (24~B/dòng) và đệm căn lề 8~byte nên tải thô 44~B/dòng nở lên $\approx 80~\text{B/dòng} \Rightarrow 2.289\text{--}2.420~\text{MiB}$ (khớp thực đo 2.417,383~MiB, sai lệch $< 1\%$), cộng chỉ mục đa cột B-tree ước lượng $\approx 200~\text{MiB}$ (thực đo 198,883~MiB)~\cite{P1, P3, P4}. Về cơ chế cắt tỉa và duy trì trật tự: chỉ mục BRIN \texttt{minmax} (\texttt{pages\_\allowbreak{}per\_\allowbreak{}range = 128}) chỉ tóm tắt biên \texttt{min/\allowbreak{}max} cho mỗi dải $128 \times 8~\text{KiB} = 1~\text{MiB}$ ($\approx 12.900$~dòng), buộc đánh dấu \textit{lossy heap blocks} và đọc \textit{recheck} toàn dải khi dữ liệu chưa phân cụm hoàn chỉnh~\cite{P2}; chỉ mục B-tree \mbox{\texttt{(CounterID, EventDate)}} trỏ trực tiếp tới từng bản ghi qua con trỏ TID nhưng phụ thuộc ước lượng độ chọn lọc của bộ tối ưu chi phí~\cite{P3, P4}; còn lệnh \texttt{CLUSTER} chỉ sắp xếp một lần không tự duy trì khi ghi nối tiếp nên thực nghiệm giữ nguyên thứ tự nạp tự nhiên rồi chạy \texttt{VACUUM (\allowbreak{}ANALYZE)} để chuẩn hóa trạng thái trang và thống kê bảng trước khi đo~\cite{P5, P6, P7}.
 
 \begin{table}[!htb]
 \centering
@@ -1299,7 +1282,7 @@ PG2 (B-tree) & 2.417,383 & 198,883 & --- & 2.616,266 & Lớn gấp 5,25${\times}
 }
 \end{table}
 
-\noindent\textbf{Giải thích chênh lệch đĩa (tiết kiệm 80,96\%):} Tải thô RowBinary chỉ nặng 1.258,85~MiB nhưng bảng Heap PG0 phình lên 2.417,383~MiB do gánh 24~B/dòng \texttt{HeapTupleHeader} ($\approx 686{,}6~\text{MiB}$), đệm căn lề và tiêu đề trang 8~KiB không nén; ngược lại CH1 loại bỏ header dòng và nén LZ4 xuống còn 498,204~MiB (gọn hơn PG0 79,39\% và PG2 80,96\%). Cây B-tree PG2 chiếm 198,883~MiB (39,92\% cả bảng CH1), trong khi chỉ mục thưa \texttt{primary.\allowbreak{}cidx} nén trên đĩa chỉ tốn 2.071~B (0,002~MiB --- nhỏ hơn $\approx 100.700{\times}$) và RAM \texttt{primary\_\allowbreak{}key\_\allowbreak{}bytes\_\allowbreak{}in\_\allowbreak{}memory} chỉ tốn 21.978~B (0,021~MiB --- nhỏ hơn $\approx 9.490{\times}$).
+\noindent\textbf{Giải thích chênh lệch đĩa (tiết kiệm 80,96\%):} Tải thô RowBinary chỉ nặng 1.258,85~MiB nhưng bảng Heap PG0 phình lên 2.417,383~MiB do gánh 24~B/dòng \texttt{HeapTupleHeader} ($\approx 686{,}6~\text{MiB}$), đệm căn lề và tiêu đề trang 8~KiB không nén; ngược lại CH1 loại bỏ header dòng và nén LZ4 xuống còn 498,204~MiB (gọn hơn PG0 79,39\% và PG2 80,96\%). Cây B-tree PG2 trên đĩa chiếm 198,883~MiB (bằng 39,92\% cả bảng CH1), trong khi chỉ mục thưa \texttt{primary.\allowbreak{}cidx} nén trên đĩa chỉ tốn 2.071~B (0,002~MiB --- nhỏ hơn $\approx 100.700{\times}$) và phần khóa thường trực trên RAM \texttt{primary\_\allowbreak{}key\_\allowbreak{}bytes\_\allowbreak{}in\_\allowbreak{}memory} chỉ tốn 21.978~B (0,021~MiB --- bằng 1/9.490 dung lượng đĩa B-tree).
 
 \subsection{Chi phí nạp, tạo chỉ mục và chuẩn hóa dữ liệu}
 Bảng~\ref{tab:ch4_prep} tổng hợp thời gian chuẩn bị đầy đủ 5~cấu hình trên \texttt{laptop\_\allowbreak{}i5} (RAM hẹp 5,65~GiB) và đối chứng CH1/PG2 từ \texttt{setup.json} trên \texttt{wsl\_\allowbreak{}xeon} (15,38~GiB)~\cite{S19, P8}.
@@ -1346,7 +1329,7 @@ Trên \texttt{wsl\_\allowbreak{}xeon}, CH1 chỉ mất \textbf{17,03~s} (do \tex
 \end{enumerate}
 
 \needspace{5\baselineskip}
-\noindent\textbf{Ngữ nghĩa chỉ số \& Giới hạn phạm vi so sánh:} ClickHouse báo cáo \texttt{read\_\allowbreak{}rows}/\texttt{read\_\allowbreak{}bytes} ở mức giải mã logic, còn PostgreSQL \texttt{EXPLAIN (\allowbreak{}ANALYZE, BUFFERS)} đã cộng gộp bộ đệm từ nút con nên không cộng lặp~\cite{S10, P9}. Thiết lập \texttt{shared\_\allowbreak{}buffers = 256~MiB} ở PostgreSQL nhằm để cả hai hệ thống cùng khai thác 15,38~GiB OS Page Cache cho dữ liệu ấm (với 2,42~GiB Heap nằm trọn trong RAM khi chạy lặp \textit{warm-repeat}), song phép đo vẫn giữ bất đối xứng giao thức (CH 4~HTTP vs PG 1~Unix socket \texttt{psycopg}) và chỉ đo trên 1~nút. Đối với kiểm định thống kê trên \texttt{wsl\_\allowbreak{}xeon}: bộ log \texttt{crossdb-v3} hoàn chỉnh lưu ngoại tuyến từ đợt chạy chính nên bảng tổng hợp PostgreSQL giữ Trung vị/IQR ($n = 10$ với khoảng IQR hoàn toàn tách biệt), còn Mục~4.5 ngay sau đây bổ sung kiểm định Mann--Whitney~U đầy đủ khi đối chứng với DuckDB trên \texttt{laptop1}. Vì $\Delta T_{\text{prep}}$ đo từ $n = 1$ trên VHDX, điểm hòa vốn $N \approx 20.089$ chỉ có giá trị bậc độ lớn; phần định vị Druid và Elasticsearch ở Bảng~\ref{tab:dbms_positioning} dựa trên phân tích kiến trúc tài liệu kỹ thuật.
+\noindent\textbf{Ngữ nghĩa chỉ số \& Ranh giới công bằng benchmark:} ClickHouse báo cáo \texttt{read\_\allowbreak{}rows}/\texttt{read\_\allowbreak{}bytes} ở mức giải mã logic, còn PostgreSQL \texttt{EXPLAIN (\allowbreak{}ANALYZE, BUFFERS)} đã cộng gộp từ nút con~\cite{S10, P9}. Thiết lập \texttt{shared\_\allowbreak{}buffers = 256~MiB} giúp cả hai cùng tận dụng 15,38~GiB OS Page Cache cho dữ liệu ấm (\textit{warm-repeat}), song phép đo vẫn giữ chênh lệch giao thức (CH 4~HTTP vs PG 1~Unix socket \texttt{psycopg}), đo trên 1~nút và PostgreSQL giữ thứ tự tự nhiên chưa áp dụng \texttt{CLUSTER} định kỳ (nếu chạy \texttt{CLUSTER} theo \texttt{CounterID}, độ trễ W1/W3 của PG1 BRIN sẽ cải thiện mạnh nhưng tốn thêm chi phí tái sắp xếp khi ghi mới). Bộ log \texttt{crossdb-v3} hoàn chỉnh trên \texttt{wsl\_\allowbreak{}xeon} lưu ngoại tuyến nên bảng PostgreSQL dùng Trung vị/IQR ($n = 10$); phần đối chứng tiếp theo với DuckDB bổ sung đầy đủ kiểm định Mann--Whitney~U trên \texttt{laptop1}.
 
 \section{Đối chứng bổ sung cùng hệ cột: ClickHouse MergeTree vs DuckDB~2.0.1}
 Để trả lời câu hỏi trọng tâm \textit{liệu ClickHouse chỉ thắng vì lưu trữ hướng cột hay có đặc tính kiến trúc riêng biệt ngay cả trước một động cơ cột hiện đại khác}, nghiên cứu chạy thêm đối chứng trực diện trên chính máy \texttt{laptop1} (\texttt{15,2~GiB RAM}) giữa ClickHouse~26.10.4.207 (\texttt{CH0: tuple()}, \texttt{CH1: ORDER BY (\allowbreak{}CounterID, EventDate)}) và \textbf{DuckDB~2.0.1} (\texttt{DUCK0} nạp tự nhiên chưa sắp xếp và \texttt{DUCK1} tạo bằng \texttt{ORDER BY (\allowbreak{}CounterID, EventDate)} để tối ưu Zone Maps từng Row Group 122.880~dòng) trên trọn 30M~dòng và cùng bộ W0--W4 (cố định \texttt{threads=4}, giới hạn RAM 2~GB, 2~warmup + 10~lượt xáo trộn theo seed \texttt{20261116}, cả 4~cấu hình cùng trả đúng cặp 2~số nguyên \texttt{matched, checksum} khớp 100\% kết quả; kiểm định Mann--Whitney~U 50.000 hoán vị~\cite{M6}).
@@ -1367,90 +1350,55 @@ Thời gian dựng / sắp xếp & --- & --- & 4,80~s (từ Parquet) & 5,60~s (t
 \midrule
 W0 (Quét toàn bộ) & 27,31 (1,59) & 27,04 (2,66) [srv 24,5] & 29,92 (2,90) & 25,23 (2,60) & $U = 29{,}0$, $p = 0{,}123$ (Hòa thống kê) \\
 W1 (\texttt{CounterID=3258}) & 34,55 (3,76) & 8,65 (1,46) [srv 6,0] & 4,25 (0,41) & \textbf{3,23 (0,64)} & $U = 0{,}0$, $p = 0{,}00002$ (DuckDB nhanh) \\
-W2 (\texttt{EventDate} 8d) & 38,33 (3,76) & 27,01 (3,33) [srv 25,0] & 25,38 (2,64) & \textbf{16,86 (1,18)} & $U = 0{,}0$, $p = 0{,}00002$ (vs DUCK0 hòa $p=0{,}393$) \\
+W2 (\texttt{EventDate} 8~ngày) & 38,33 (3,76) & 27,01 (3,33) [srv 25,0] & 25,38 (2,64) & \textbf{16,86 (1,18)} & $U = 0{,}0$, $p = 0{,}00002$ (CH1 vs DUCK0 hòa $p=0{,}393$) \\
 W3 (Kết hợp hẹp) & 38,17 (4,21) & 8,82 (2,28) [srv 6,5] & 5,04 (0,41) & \textbf{3,36 (0,73)} & $U = 0{,}0$, $p = 0{,}00002$ (DuckDB nhanh) \\
-W4 (\texttt{RegionID=229}) & 51,57 (9,46) & 52,96 (4,57) [srv 51,0] & 37,31 (6,32) & 33,13 (3,31) & $U = 0{,}0$, $p = 0{,}00002$ (CH Projection: \textbf{7,30~ms}) \\
+W4 (\texttt{RegionID=229}) & 51,57 (9,46) & 52,96 (4,57) [srv 51,0] & 37,31 (6,32) & 33,13 (3,31) & $U = 0{,}0$, $p = 0{,}00002$ (\texttt{p\_\allowbreak{}reg\_\allowbreak{}order}: 14,39~ms) \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\noindent\textbf{Phân tích khách quan khi đặt MergeTree cạnh DuckDB (Bảng~\ref{tab:ch4_duckdb}):}
+\noindent\textbf{Phân tích khách quan --- Không có ``người thắng chung cuộc'' (Bảng~\ref{tab:ch4_duckdb}):}
 \begin{enumerate}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Điểm mạnh thật sự của DuckDB ở phân tích 1~người dùng (Single-node Embedded):} Trên bài toán đọc 1~luồng client nóng RAM, DuckDB~2.0.1 nhúng nội tiến trình loại bỏ hoàn toàn $\approx 2{,}6~\text{ms}$ overhead HTTP/tuần tự hóa và giải nén gọn nhẹ, thắng ClickHouse ở W1--W4 ($p = 0{,}00002$) và hòa thống kê ở W0 ($p = 0{,}123$). Đáng chú ý, việc sắp xếp \texttt{ORDER BY (\allowbreak{}CounterID, EventDate)} giúp cả DuckDB cải thiện mạnh Zone Maps ($29{,}92 \rightarrow 25{,}23~\text{ms}$; $25{,}38 \rightarrow 16{,}86~\text{ms}$), xác nhận nguyên lý sắp xếp vật lý có giá trị xuyên suốt nhiều engine cột.
-    \item \textbf{3~lợi thế đặc thù giữ vị thế cho ClickHouse MergeTree:} Thứ nhất, kết hợp \texttt{SerializationSparse} + nén LZ4 từng cột giúp ClickHouse tốn ít đĩa hơn DuckDB \textbf{12,9\%--16,9\%} (498,20 vs 571,76--599,26~MiB). Thứ hai, khi bổ sung \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}agg} (+45,4~KiB) ở Bảng~\ref{tab:ch3_ext}, ClickHouse xử lý W4 trong \textbf{7,30~ms} --- nhanh hơn DUCK1 (33,13~ms) \textbf{4,54${\times}$}. Thứ ba và quan trọng nhất: DuckDB là thư viện nhúng \textit{single-writer} thiếu tiến trình hợp nhất nền liên tục để duy trì trật tự Row Group khi nạp thời gian thực và không gánh hàng nghìn truy vấn đồng thời (như \textbf{1.219,2~QPS} và 16~luồng đọc song song khi stream của ClickHouse ở Chương~5).
+    \item \textbf{Điểm mạnh thật sự của DuckDB ở phân tích 1~người dùng (Embedded):} Khi đọc 1~luồng client nóng RAM, DuckDB~2.0.1 nhúng nội tiến trình loại bỏ hoàn toàn $\approx 2{,}6~\text{ms}$ overhead HTTP/tuần tự hóa, thắng ClickHouse ở W1--W4 ($p = 0{,}00002$) và hòa ở W0 ($p = 0{,}123$). Việc sắp xếp \texttt{ORDER BY (\allowbreak{}CounterID, EventDate)} cũng giúp DuckDB tối ưu Zone Maps ($25{,}38 \rightarrow 16{,}86~\text{ms}$ ở W2), khẳng định giá trị phổ quát của sắp xếp vật lý.
+    \item \textbf{3~vai trò giữ vị thế cho ClickHouse MergeTree ở mô hình dịch vụ:} Thứ nhất, kết hợp \texttt{SerializationSparse} + LZ4 giúp ClickHouse tốn ít đĩa hơn DuckDB \textbf{12,9\%--16,9\%} (498,20 vs 571,76--599,26~MiB). Thứ hai, xét ngang hàng trên dữ liệu thô chưa tổng hợp ở W4, \texttt{PROJECTION p\_\allowbreak{}reg\_\allowbreak{}order} (+407,1~MiB) giúp ClickHouse đạt \textbf{14,39~ms} --- nhanh hơn \texttt{DUCK1} (33,13~ms) \textbf{2,30${\times}$} (còn \texttt{p\_\allowbreak{}reg\_\allowbreak{}agg} 7,30~ms là lớp tiền tổng hợp tự động duy trì trong bảng logic; nếu DuckDB cũng dựng bảng tổng hợp rời tương đương sẽ đạt độ trễ tương tự nhưng mất tính tự động). Thứ ba và cốt lõi nhất: DuckDB là thư viện \textit{single-writer} không có merge nền duy trì trật tự khi nạp thời gian thực và không phục vụ hàng nghìn kết nối đồng thời kiểu máy chủ dịch vụ.
 \end{enumerate}
-
-
 
 \section{Tổng kết Chương 4}
-\textbf{Chương~4} phân định ranh giới thực nghiệm: PostgreSQL B-tree giữ ưu thế tuyệt đối ở tra cứu điểm siêu hẹp (1,16~ms tại W3), còn ClickHouse MergeTree thắng áp đảo ở tổng hợp quét cột và lọc cột phụ ($13{,}42{\times}\text{--}36{,}00{\times}$ nhanh hơn, gọn hơn 80,96\% đĩa, chuẩn bị nhanh hơn $5{,}14{\times}\text{--}6{,}19{\times}$). Nền tảng này dẫn sang \textbf{Chương~5}: vận dụng bộ ba điểm sáng MergeTree giải quyết bài toán luồng clickstream thời gian thực 10.000~sự kiện/giây.
+Trên tập dữ liệu 30M~dòng ClickBench, cấu hình phần cứng (4~CPU logic) và kịch bản W0--W4 đã thiết lập, \textbf{MergeTree} thể hiện ưu thế rõ rệt ở quét tổng hợp diện rộng và lọc cột phụ so với PostgreSQL~18.6 chưa \texttt{CLUSTER} định kỳ ($13{,}42{\times}\text{--}36{,}00{\times}$ nhanh hơn, gọn hơn 80,96\% đĩa), trong khi PostgreSQL B-tree giữ thế mạnh ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms) và DuckDB vượt trội ở truy vấn đơn người dùng nhúng nội tiến trình. Kết quả khẳng định mỗi kiến trúc DBMS phục vụ một tập workload riêng, làm cơ sở cho bài toán streaming ứng dụng tại \textbf{Chương~5}.
 
-\chapter{GIẢI QUYẾT BÀI TOÁN PHÂN TÍCH LUỒNG NHẤP CHUỘT THỜI GIAN THỰC BẰNG CLICKHOUSE}
+\chapter{CASE STUDY NÂNG CAO: XỬ LÝ CLICKSTREAM THỜI GIAN THỰC BẰNG MERGETREE}
 
-\section{Đặt vấn đề và Phân tích nguyên nhân gốc rễ (Problem \& Root Cause)}
-\subsection{Yêu cầu kỹ thuật và 3~SLO của bài toán Clickstream thời gian thực}
-Một hệ thống thương mại điện tử phát sinh liên tục \textbf{10.000~sự kiện/giây} ($\approx 36$~triệu sự kiện/giờ; $\approx 864$~triệu bản ghi/ngày, dung lượng thô 38,02~GB/ngày hoặc 35,41~GiB/ngày với bản ghi 44~B) thuộc 4~nghiệp vụ: \texttt{view}, \texttt{add\_\allowbreak{}to\_\allowbreak{}cart}, \texttt{checkout} (kèm \texttt{revenue}) và hoàn tiền/hủy đơn \texttt{refund}. Đội ngũ vận hành đặt ra 3~cam kết chất lượng dịch vụ (SLO) đồng thời:
+\section{Đặt vấn đề, Nguyên nhân gốc rễ và Ranh giới tiếp cận}
+Một hệ thống thương mại điện tử phát sinh liên tục \textbf{10.000~sự kiện/giây} ($\approx 36$~triệu sự kiện/giờ; $\approx 864$~triệu bản ghi/ngày) thuộc 4~nghiệp vụ: \texttt{view}, \texttt{add\_\allowbreak{}to\_\allowbreak{}cart}, \texttt{checkout} (kèm \texttt{revenue}) và hoàn tiền \texttt{refund}. Hệ thống yêu cầu đạt đồng thời 3~SLO: (1)~\textbf{độ tươi mới đầu-cuối $< 1{,}5~\text{s}$} (loại trừ gom lô 1M dòng mất $\approx 50~\text{s}$ như E3); (2)~\textbf{độ trễ Dashboard $p_{95} < 50~\text{ms}$} cho truy vấn theo \texttt{page\_\allowbreak{}id} trong 1~giờ dưới tải đồng thời $C \le 16$; và (3)~\textbf{tổng hợp đa chiều chính xác} gồm doanh thu ròng (trừ \texttt{refund}) và \texttt{COUNT(\allowbreak{}DISTINCT user\_\allowbreak{}id)}.
+
+Trên bài toán đồng thời nạp 10k/s và đọc phân tích, PostgreSQL gặp 3~nghẽn vật lý: chia trang B-tree + I/O WAL~\cite{P8}, đọc thừa trang Heap 8~KiB~\cite{P1} và tràn \texttt{work\_\allowbreak{}mem} khi đếm \texttt{DISTINCT}. Tuy nhiên, ngay cả khi dùng ClickHouse với 2~cách làm ngây thơ vẫn trượt SLO: (i)~\textbf{chèn từng dòng đơn lẻ} làm bùng nổ part và chạm lỗi \textit{Too many parts}~\cite{S13}; (ii)~\textbf{quét trực tiếp bảng thô 36M~dòng} mất $p_{95} = 239{,}48~\text{ms}$ (trượt ngưỡng 50~ms gần $5{\times}$ tại Bảng~\ref{tab:ch5_36m}).
+
+\section{Thiết kế giải pháp gắn với 3 điểm sáng MergeTree}
+Thay vì dựng thêm cụm xử lý luồng rời (Flink/Spark), kiến trúc khai thác luồng 3~tầng nội tại (\textit{Kafka Engine $\rightarrow$ Streaming MV $\rightarrow$ AggregatingMergeTree}, Hình~\ref{fig:fig5_1}). Trái tim của giải pháp là \textbf{bộ ba tinh chỉnh vật lý từ E1--E3} (bởi ngay cả khi đã có MV + HLL, cấu hình sai MergeTree vẫn trượt SLO ở mức $136{,}48~\text{ms}$ và 40,32~MiB):
 \begin{enumerate}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Độ tươi mới đầu-cuối $< 1{,}5~\text{s}$:} Sự kiện phát sinh tại ứng dụng phải truy vấn được trên biểu đồ trong vòng 1,5~giây, loại trừ mô hình gom lô quá lớn kiểu 1M~dòng mất $\approx 50~\text{s}$ ở E3.
-    \item \textbf{Độ trễ truy vấn Dashboard $p_{95} < 50~\text{ms}$:} Truy vấn tổng hợp theo \texttt{page\_\allowbreak{}id} trong cửa sổ 1~giờ qua giữ $p_{95} < 50~\text{ms}$ dưới tải đồng thời thực tế ($C \le 16$ kết nối bùng phát cùng tích tắc) và xác định rõ ngưỡng bão hòa thông lượng tới $C = 128$.
-    \item \textbf{Tổng hợp đa chiều chính xác:} Tính đồng thời bộ đếm cộng tính, doanh thu ròng chính xác (tự động giảm trừ \texttt{refund}) và \texttt{COUNT(\allowbreak{}DISTINCT user\_\allowbreak{}id)} lực lượng lớn theo từng phút.
-\end{enumerate}
-
-\subsection{Giới hạn vật lý của RDBMS và Phản mẫu tiếp cận ClickHouse ngây thơ}
-Triển khai PostgreSQL cho đồng thời tải ghi 10k/s và đọc phân tích vấp 3~nghẽn vật lý: (i)~duy trì B-tree + WAL ở 10k/s gây chia trang (\textit{page splits}) và áp lực I/O đồng bộ~\cite{P8}; (ii)~quét 36M~dòng làm nạp thừa trang Heap 8~KiB tràn \texttt{shared\_\allowbreak{}buffers}~\cite{P1}; và (iii)~\texttt{COUNT(\allowbreak{}DISTINCT user\_\allowbreak{}id)} làm tràn \texttt{work\_\allowbreak{}mem} ra đĩa tạm. Tuy nhiên, ngay cả khi chuyển sang ClickHouse, 2~phản mẫu phổ biến vẫn làm hệ thống trượt SLO:
-\begin{itemize}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Chèn từng dòng đơn lẻ (\textit{Single-row Insert Anti-pattern}):} Đẩy từng sự kiện trực tiếp vào MergeTree làm bùng nổ part (đã chứng minh ngay ở lô 10k của E3 hệ số đọc lặp lên tới $\Sigma r / N = 4{,}517$) và chạm ngưỡng lỗi \texttt{parts\_\allowbreak{}to\_\allowbreak{}throw\_\allowbreak{}insert = 300} (\textit{Too many parts})~\cite{S13}.
-    \item \textbf{Quét bảng thô 36M~dòng trực tiếp:} Dù đã gom lô gọn, truy vấn \texttt{GROUP BY + uniqHLL12} trực tiếp trên bảng thô 12~cột mất 232,21~ms ($p_{95} = 239{,}48~\text{ms}$ tại Bảng~\ref{tab:ch5_36m}), trượt ngưỡng 50~ms gần $5{\times}$ ngay ở 1~luồng đơn lẻ.
-\end{itemize}
-
-\section{Thiết kế giải pháp bằng Điểm sáng MergeTree (Architecture \& Mechanism)}
-Để đáp ứng đồng thời cả 3~SLO mà không cần triển khai thêm cụm xử lý luồng rời (Spark/Flink) hay chỉ mục đảo nặng bộ nhớ, kiến trúc giải pháp khai thác Kiến trúc 3~tầng nội tại (\textit{Zero-ETL Streaming Architecture}) gồm Kafka Engine $\rightarrow$ Streaming MV $\rightarrow$ \texttt{AggregatingMergeTree} (Hình~\ref{fig:fig5_1}). Điểm quyết định thành công của giải pháp nằm ở \textbf{chính 3~cơ chế điểm sáng của MergeTree} đã kiểm chứng từ E1--E3 --- bởi nếu chỉ dùng \texttt{AggregatingMergeTree} + MV mà cấu hình sai tầng vật lý, hệ thống vẫn trượt SLO (chứng minh ở Bảng~\ref{tab:ch5_36m}):
-\begin{itemize}
-    \setlength{\itemsep}{2pt}
-    \setlength{\parskip}{0pt}
-    \setlength{\parsep}{0pt}
-    \item \textbf{Điểm sáng E1 (Tiền tố \texttt{ORDER BY (page\_\allowbreak{}id, minute)}):} Đặt \texttt{page\_\allowbreak{}id} đứng trước giúp cắt tỉa chỉ còn 4.096~dòng ($p_{95} = 8{,}06~\text{ms}$) và xếp các phác thảo HLL cùng trang cạnh nhau để nén riêng cột HLL 105,6${\times}$ (1,437~MiB) và rút bảng về 2,148~MiB/giờ --- so với việc \textit{trượt SLO} ở mức 136,48~ms và phình 40,32~MiB khi đặt \texttt{minute} đứng trước.
-    \item \textbf{Điểm sáng E2 (Độ mịn $g = 256$ thích ứng cho cột HLL 2,59~KiB/dòng):} Giải phóng cổ chai giải nén khối trạng thái lớn khi đồng thời cao, giảm \texttt{read\_\allowbreak{}rows} xuống 512 (57,9~KiB) và đẩy thông lượng tối đa lên 1.219,2~QPS (+27,5\% so với $g = 8.192$).
-    \item \textbf{Điểm sáng E3 (\texttt{Compact Part} cho micro-batch 500~ms + Tiền tổng hợp MV):} Giảm 600${\times}$ số dòng chạm đĩa ($36\text{M} \rightarrow 60\text{k}$), giữ hệ số đọc lặp merge rất thấp ($\Sigma r / N_{\text{raw}} = 0{,}200$) và đóng gói gọn mọi cột lô nhỏ vào 1~tệp \texttt{data.bin} giúp đọc song song nhanh hơn +11,2\% so với ép Wide Part.
-\end{itemize}
+    \item \textbf{Tầng nạp \& Cân bằng E3 (\textit{Micro-batch 500~ms + Compact Part}):} Giữ \texttt{kafka\_\allowbreak{}max\_\allowbreak{}block\_\allowbreak{}size = 65536} nhưng đặt \texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500} gom $\approx 5.000$~sự kiện mỗi 0,5~s trong RAM; Streaming MV vận hành như \textit{insert trigger}~\cite{S14} rút gọn xuống $\le 1.000$~dòng trạng thái và ghi thành \textbf{Compact Part} (1~tệp \texttt{data.bin}).
+    \item \textbf{Biểu diễn trạng thái Monoid & Bẫy \texttt{UInt64}:} Dùng \texttt{SimpleAggregateFunction(sum, Int64)} (\texttt{+1} cho \texttt{checkout}, \texttt{-1} cho \texttt{refund}) và \texttt{Decimal(38, 2)} cho doanh thu; dùng \texttt{AggregateFunction(\allowbreak{}uniqHLL12, UInt64)} ($m = 4.096$, $\approx 2{,}59~\text{KiB/dòng}$, sai số $\approx 1{,}6\%$~\cite{A3, V3}) hợp nhất tuyến tính mọi part.
+    \item \textbf{Tinh chỉnh E1--E2 trên bảng đích \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state}:} Đặt \textbf{\texttt{ORDER BY (page\_\allowbreak{}id, minute)}} gom phác thảo HLL cùng trang cạnh nhau để nén 105,6${\times}$; đồng thời hạ \textbf{\texttt{index\_\allowbreak{}granularity = 256}} do mỗi dòng bảng tổng hợp nặng $\approx 2{,}64~\text{KiB}$ (2.699~B gồm 2.651~B cột HLL + 48~B cột khóa/đếm), kèm \texttt{DoubleDelta/\allowbreak{}T64+ZSTD(1)} và \texttt{TTL + 30 DAY}~\cite{S15, S16}. Để chống cộng đúp \texttt{SUM} khi gửi lặp, kiến trúc tách lớp khử trùng lô trên \texttt{ReplicatedMergeTree}~\cite{V4} và bảng \texttt{ReplacingMergeTree(\allowbreak{}ingest\_\allowbreak{}ver)} riêng cho 5\% luồng tài chính~\cite{V1, P11} (trích DDL cốt lõi bên dưới; toàn bộ mã DDL 3~tầng và bảng đối soát đặt tại \textbf{Phụ lục~\ref{app:ch5_ext}}).
+\end{enumerate}
 
 \begin{figure}[!htb]
     \centering
     \IfFileExists{fig5_1.png}{
-        \includegraphics[width=0.86\textwidth,height=0.34\textheight,keepaspectratio]{fig5_1.png}
+        \includegraphics[width=0.86\textwidth,height=0.33\textheight,keepaspectratio]{fig5_1.png}
     }{
         \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.8cm}\textbf{[Chèn Hình 5.1 -- tệp \texttt{fig5\_\allowbreak{}1.png}]}\vspace{0.8cm}}}
     }
-    \caption[Kiến trúc luồng 3 tầng xử lý Clickstream thời gian thực trong ClickHouse]{Sơ đồ kiến trúc luồng dữ liệu 3 tầng xử lý Clickstream thời gian thực nội tại trong ClickHouse (cập nhật kiểu \texttt{total\_checkouts Int64}, sự kiện \texttt{refund}, $g = 256$ và thông số PoC máy chủ thực tế).}
+    \caption[Kiến trúc luồng 3 tầng xử lý Clickstream thời gian thực trong ClickHouse]{Sơ đồ kiến trúc luồng dữ liệu 3~tầng nội tại trong ClickHouse (cập nhật kiểu \texttt{Int64}, \texttt{refund}, $g = 256$; lưu ý hộp Dashboard làm tròn $19{,}9~\text{ms}$ từ giá trị $p_{95} = 19{,}95~\text{ms}$).}
     \label{fig:fig5_1}
 \end{figure}
 
-\subsection{Cơ chế 3~tầng: Kafka Flush 500~ms, Monoidal Sketch \& Tinh chỉnh vật lý MergeTree}
-\begin{enumerate}
-    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Tầng~1 --- Cân bằng cỡ lô E3 và SLO $< 1{,}5~\text{s}$:} Chờ \texttt{kafka\_\allowbreak{}max\_\allowbreak{}block\_\allowbreak{}size = 65536} tại 10k/s mất tới 6,55~giây. Cần giữ 65.536 làm trần bảo vệ RAM nhưng đặt \texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500} (chu kỳ xả thực tế thay vì mặc định 7.500~ms; lưu ý \texttt{kafka\_\allowbreak{}poll\_\allowbreak{}timeout\_\allowbreak{}ms} chỉ là timeout đọc socket) trên profile ingest để gom $\approx 5.000$~sự kiện mỗi 0,5~s trong RAM, rồi qua MV thu gọn xuống $\le 1.000$~dòng trạng thái trước khi chạm đĩa.
-    \item \textbf{Tầng~2 --- Monoidal Sketch \& Khắc phục bẫy \texttt{UInt64} cho \texttt{refund}:} Streaming MV vận hành như \textit{insert trigger} trên từng khối~\cite{S14}. Thay vì \texttt{UInt64} không chứa được số âm, lược đồ dùng \texttt{SimpleAggregateFunction(sum, Int64)} cho \texttt{total\_\allowbreak{}checkouts} (\texttt{+1} cho \texttt{'checkout'}, \texttt{-1} cho \texttt{'refund'}) đồng bộ với \texttt{Decimal(38, 2)} cho doanh thu; riêng \texttt{COUNT(\allowbreak{}DISTINCT user\_\allowbreak{}id)} dùng \texttt{AggregateFunction(\allowbreak{}uniqHLL12, UInt64)} ($m = 4.096$ thanh ghi, $\approx 2{,}59~\text{KiB/dòng}$, sai số chuẩn $\approx 1{,}04/\sqrt{4.096} \approx 1{,}6\%$~\cite{A3, V3}) có tính chất Monoid $S_{A \cup B}[j] = \max(S_A[j], S_B[j])$ hợp nhất tuyến tính mọi part.
-    \item \textbf{Tầng~3 --- Bộ ba tinh chỉnh MergeTree (E1--E3):} (i)~\textbf{\texttt{ORDER BY (page\_\allowbreak{}id, minute)}} gom phác thảo HLL cùng trang cạnh nhau, nén cột HLL 105,6${\times}$ (còn 1,437~MiB; cả bảng $40{,}32 \rightarrow 2{,}148~\text{MiB}$) và hạ $p_{95}$ từ 136,48 về 8,06~ms; (ii)~giữ mặc định \textbf{Compact Part} (\texttt{10~MiB}) gom gọn 7~cột vào 1~\texttt{data.bin}; và (iii)~do cột HLL nặng $\approx 2{,}59~\text{KiB/dòng}$, hạ \textbf{\texttt{index\_\allowbreak{}granularity = 256}} co lượng đọc xuống 512~dòng (57,9~KiB, giảm 14,4${\times}$ so với 4.096~dòng Adaptive ở $g=8.192$), nâng trần thông lượng lên 1.219,2~QPS mà chỉ tốn thêm 48~KiB đĩa (+2,2\%) và 944~B RAM, kèm \texttt{DoubleDelta/\allowbreak{}T64+ZSTD(1)} và \texttt{TTL + 30 DAY}~\cite{S15, S16}.
-\end{enumerate}
-
-\subsection{Triển khai kỹ thuật (Mã DDL \& Query tối ưu)}
 \begin{tcolorbox}[sqlblock]
 \setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}\footnotesize\setstretch{1.03}
 \begin{verbatim}
--- 1. TẦNG 1: KAFKA ENGINE (PROFILE ĐẶT stream_flush_interval_ms=500)
-CREATE TABLE default.clickstream_kafka (
-    event_time DateTime, user_id UInt64, page_id UInt32,
-    event_type Enum8('view'=1,'add_to_cart'=2,'checkout'=3,'refund'=4),
-    revenue    Decimal(18, 2)
-) ENGINE = Kafka SETTINGS kafka_broker_list = 'kafka:9092',
-    kafka_topic_list = 'ecommerce_clicks', kafka_format = 'JSONEachRow',
-    kafka_group_name = 'ch_clickstream', kafka_max_block_size = 65536;
-
--- 2. TẦNG 3: BẢNG ĐÍCH AggregatingMergeTree (ORDER BY page_id, g=256)
+-- BẢNG ĐÍCH AggregatingMergeTree & DASHBOARD (full DDL ở Phụ lục B)
 CREATE TABLE default.clickstream_1m_state (
     minute             DateTime CODEC(DoubleDelta, ZSTD(1)),
     page_id            UInt32   CODEC(T64, ZSTD(1)),
@@ -1463,20 +1411,8 @@ CREATE TABLE default.clickstream_1m_state (
 ORDER BY (page_id, minute) TTL minute + INTERVAL 30 DAY
 SETTINGS index_granularity = 256;
 
--- 3. TẦNG 2: STREAMING MV GIA TĂNG & BÙ TRỪ REFUND
-CREATE MATERIALIZED VIEW default.clickstream_mv
-TO default.clickstream_1m_state AS
-SELECT toStartOfMinute(event_time) AS minute, page_id,
-    countIf(event_type = 'view')        AS total_views,
-    countIf(event_type = 'add_to_cart') AS total_add_to_carts,
-    sumIf(toInt64(1), event_type = 'checkout')
-      + sumIf(toInt64(-1), event_type = 'refund') AS total_checkouts,
-    sum(revenue) AS total_revenue, uniqHLL12State(user_id) AS unique_users
-FROM default.clickstream_kafka GROUP BY minute, page_id;
-
--- 4. TRUY VẤN DASHBOARD (-Merge GỘP PART CHƯA MERGE Ở THỜI GIAN THỰC)
 SELECT minute, sum(total_views) AS views,
-    sum(total_add_to_carts) AS carts, sum(total_checkouts) AS net_orders,
+    sum(total_checkouts) AS net_orders,
     sum(total_revenue) AS net_rev, uniqHLL12Merge(unique_users) AS uu
 FROM default.clickstream_1m_state
 WHERE page_id = 42 AND minute >= now() - INTERVAL 1 HOUR
@@ -1484,33 +1420,13 @@ GROUP BY minute ORDER BY minute ASC;
 \end{verbatim}
 \end{tcolorbox}
 
-\subsection{Chiến lược khử trùng lặp 2~chế độ khắc phục \texttt{SUM} không lũy đẳng}
-Vì \texttt{uniqHLL12} có tính lũy đẳng nhưng \texttt{SUM} sẽ cộng đúp nếu lô sự kiện gửi lặp, kiến trúc bổ sung 2~lớp khử trùng: (1)~\textbf{chống lặp theo lô (\textit{Block-level Deduplication}, chi phí đọc bằng 0)} bằng mã băm 128-bit trên \texttt{ReplicatedMergeTree} (\texttt{insert\_\allowbreak{}deduplicate = 1})~\cite{V4}; và (2)~\textbf{khử trùng từng \texttt{event\_\allowbreak{}id}} bằng \texttt{ReplacingMergeTree(\allowbreak{}ingest\_\allowbreak{}ver)} riêng cho luồng tài chính (\texttt{checkout}/\texttt{refund}, chiếm $< 5\%$ lưu lượng) để giữ luồng Dashboard \texttt{view} luôn đạt $< 50~\text{ms}$ không phải trả chi phí \texttt{FINAL}~\cite{V1, P11}:
-
-\begin{tcolorbox}[sqlblock]
-\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}\footnotesize\setstretch{1.03}
-\begin{verbatim}
-CREATE TABLE default.financial_events_dedup (
-    event_id UUID, event_time DateTime, page_id UInt32, user_id UInt64,
-    event_type Enum8('checkout'=3, 'refund'=4), revenue Decimal(18, 2),
-    ingest_ver UInt64
-) ENGINE = ReplacingMergeTree(ingest_ver)
-PARTITION BY toYYYYMM(event_time)
-ORDER BY (toDate(event_time), page_id, event_id);
--- Đối soát: SELECT page_id, sum(revenue) FROM financial_events_dedup FINAL
-\end{verbatim}
-\end{tcolorbox}
-
-\section{Kiểm chứng thực nghiệm PoC trên máy chủ ClickHouse 26.10.4.207}
-Để kiểm chứng toàn diện giải pháp trong môi trường thực tế, nghiên cứu triển khai một thực thể máy chủ \texttt{clickhouse-server 26.10.4.207} cô lập qua giao thức HTTP (\texttt{127.0.0.1:18123}, bật \texttt{system.\allowbreak{}part\_\allowbreak{}log}, \texttt{query\_\allowbreak{}cache}, \texttt{max\_\allowbreak{}concurrent\_\allowbreak{}queries = 256}) để đo trọn vẹn 3~kịch bản: (1)~lưu trữ và truy vấn đơn luồng 36~triệu sự kiện; (2)~tải đọc đồng thời $C = 1\text{--}128$ kèm phân vị $p_{95}$/$p_{99}$; và (3)~mô phỏng luồng micro-batch \texttt{JSONEachRow} mỗi 500~ms dưới tải đọc song song.
-
-\subsection{Đối chứng 36~triệu sự kiện (Bảng thô 12 cột vs 5 cột vs \texorpdfstring{\texttt{AggregatingMergeTree}}{AggregatingMergeTree})}
-Dữ liệu giả lập gồm đúng 36.000.000~sự kiện (1~giờ tải 10.000~sự kiện/s, 60~phút, 1.000~mã trang \texttt{page\_\allowbreak{}id}, 200.000~\texttt{user\_\allowbreak{}id} phân biệt), sử dụng hàm băm độc lập \texttt{cityHash64(\allowbreak{}number, 1) \% 20} để bảo đảm mọi trang đều chứa đủ $\approx 80\%$~\texttt{view}, $\approx 15\%$~\texttt{add\_\allowbreak{}to\_\allowbreak{}cart} và $\approx 5\%$~\texttt{checkout} (cụ thể tại \texttt{page\_\allowbreak{}id = 42}: 28.719 \texttt{view}, 5.513 \texttt{add\_\allowbreak{}to\_\allowbreak{}cart}, 1.768 \texttt{checkout}, doanh thu 109.580,64). Thử nghiệm đo 2 warmup + 15 lượt chính thức ở \texttt{max\_\allowbreak{}threads = 4}, tắt cache (Bảng~\ref{tab:ch5_36m}).
+\section{Kiểm chứng PoC và Phân tách đóng góp của MergeTree}
+Nghiên cứu kiểm chứng giải pháp trên máy chủ cô lập \texttt{clickhouse-server 26.10.4.207} của máy \texttt{laptop1} (8~nhân, HTTP \texttt{127.0.0.1:18123}, 36M~sự kiện trong 1~giờ với 1.000~\texttt{page\_\allowbreak{}id} và 200.000~\texttt{user\_\allowbreak{}id} phân biệt~\cite{M6}). Các kết quả cốt lõi nằm tại Bảng~\ref{tab:ch5_36m}, Bảng~\ref{tab:ch5_attribution}, Bảng~\ref{tab:ch5_concurrent}, Bảng~\ref{tab:ch5_stream} và Hình~\ref{fig:fig5_2}.
 
 \begin{table}[!htb]
 \centering
 \scriptsize
-\caption[Kết quả thực đo PoC 36 triệu sự kiện trên máy chủ ClickHouse]{Kết quả thực đo PoC 36~triệu sự kiện (1 giờ tải) trên \texttt{clickhouse-server 26.10.4.207} (\texttt{max\_threads = 4}, $n = 15$, tắt cache)}
+\caption[Kết quả thực đo PoC 36 triệu sự kiện trên máy chủ ClickHouse]{Kết quả thực đo PoC 36~triệu sự kiện (1~giờ tải) trên \texttt{clickhouse-server 26.10.4.207} (\texttt{max\_threads = 4}, $n = 15$, tắt cache)}
 \label{tab:ch5_36m}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -1523,65 +1439,46 @@ Dung lượng đĩa / giờ & 703,05~MiB & 287,94~MiB & 40,32~MiB & 2,148~MiB & 
 \texttt{read\_\allowbreak{}bytes} logic & 602,55~MiB & 392,20~MiB & 11,90~MiB & 832,0~KiB & 57,9~KiB \\
 Client Median (IQR) & 232,21~ms (2,50) & 285,65~ms (6,89) & 121,97~ms (0,99) & 7,68~ms (0,11) & 5,92~ms (0,32) \\
 Client $p_{95}$ ($< 50$ ms) & 239,48~ms (Trượt) & 301,06~ms (Trượt) & 136,48~ms (Trượt) & 8,06~ms (Đạt) & 14,88~ms (Đạt) \\
-Server Med / $p_{95}$ & 230,95 / 238,17~ms & 284,49 / 299,99~ms & 120,88 / 135,39~ms & 6,59 / 6,93~ms & --- \\
+Server Med / $p_{95}$ & 230,95 / 238,17~ms & 284,49 / 299,99~ms & 120,88 / 135,39~ms & 6,59 / 6,93~ms & --- (không trích riêng) \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\noindent\textit{(Giải trình Bảng~\ref{tab:ch5_36m}: [1]~\texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state} [2,148~MiB] gọn hơn bảng thô 12~cột [703,05~MiB, chưa nén $\approx 1.422{,}1~\text{MB}$ sau \texttt{SerializationSparse}] tới 327${\times}$; [2]~bảng thô 5~cột nhảy khối rời rạc chậm hơn quét tuần tự [285,65 vs 232,21~ms]; [3]~mức \texttt{read\_\allowbreak{}bytes} chỉ còn 832,0~KiB [$g=8.192$] và 57,9~KiB [$g=256$] dù cột HLL cả bảng nặng 159,06~MB là nhờ lọc hai pha \texttt{PREWHERE page\_\allowbreak{}id = 42} tự động bỏ qua giải nén cột HLL ngoài vùng trang 42; [4]~ở $g = 256$, $p_{95} = 14{,}88~\text{ms}$ trên $n=15$ bị kéo bởi 1~ngoại lệ, khi đo $n = 200$ tại Bảng~\ref{tab:ch5_concurrent} đạt $p_{95} = 6{,}38~\text{ms}$.)}
+\noindent\textit{(Lưu ý Bảng~\ref{tab:ch5_36m}: [1]~Ở $g = 256$, $p_{95} = 14{,}88~\text{ms}$ trên $n = 15$ bị kéo bởi 1~ngoại lệ, còn trong bài thử tải $n = 200$ ở Bảng~\ref{tab:ch5_concurrent} [dùng \texttt{max\_threads = 2} để đo đồng thời] $p_{95}$ đạt $6{,}38~\text{ms}$; [2]~cấu hình phân giải cột chi tiết theo \texttt{system.\allowbreak{}parts\_\allowbreak{}columns} xác nhận \texttt{minute} nén $\approx 574{\times}$ [240.000 $\rightarrow$ 418~B], 5~cột đếm/tiền nén về 735.602~B [32,8\% bảng], còn cột HLL nén 105,6${\times}$ [159,06~MB $\rightarrow$ 1,437~MiB] với sai số \texttt{uniqHLL12} toàn bảng là $+0{,}76\%$, xử lý đúng 3~giao dịch \texttt{refund} [$k: 1.768 \rightarrow 1.765$] và HLL giữ bất biến $204 \rightarrow 204$ khi gửi lặp 5~phút --- chi tiết tại Bảng~\ref{tab:ch5_columns} ở Phụ lục~\ref{app:ch5_ext}).}
 
-\subsection{Phân giải dung lượng theo cột, Sai số HLL12, Bù trừ \texorpdfstring{\texttt{refund}}{refund} và Gửi lặp}
-Bảng~\ref{tab:ch5_columns} phân tích chi tiết mức nén từng cột trong bảng tổng hợp \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state} ($g = 8.192$, trích từ \texttt{system.\allowbreak{}parts\_\allowbreak{}columns}) cùng 2~kiểm chứng nghiệp vụ quan trọng trên mã trang đại diện \texttt{page\_\allowbreak{}id = 42}:
-
-\begin{table}[!ht]
+\begin{table}[!htb]
 \centering
-\footnotesize
-\renewcommand{\arraystretch}{1.15}
-\caption[Dung lượng nén theo cột, sai số HLL12, refund và gửi lặp 5 phút]{Dung lượng nén theo cột (\texttt{system.parts\_columns}), sai số HLL12, kiểm chứng \texttt{refund} và gửi lặp 5 phút}
-\label{tab:ch5_columns}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{3.55cm} >{\raggedright\arraybackslash}p{2.45cm} >{\raggedright\arraybackslash}p{2.85cm} >{\raggedright\arraybackslash}X}
+\scriptsize
+\renewcommand{\arraystretch}{1.1}
+\caption{Phân rã đóng góp nhân quả: Pipeline MV+HLL vs. 3 điểm sáng MergeTree trong giải pháp Chương~5}
+\label{tab:ch5_attribution}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.45cm} >{\raggedright\arraybackslash}p{4.35cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Hạng mục / Phép kiểm chứng} & \textbf{Kiểu dữ liệu / Kịch bản} & \textbf{Trước / Giá trị chuẩn} & \textbf{Sau / Thực đo thực tế} & \textbf{Kết luận kỹ thuật} \\
+\textbf{Thành phần / Cấu hình} & \textbf{Cơ chế đóng góp trực tiếp} & \textbf{Bằng chứng định lượng (tách riêng)} \\
 \midrule
-Cột \texttt{minute} & \texttt{DateTime}\newline(\texttt{DoubleDelta, ZSTD(1)}) & 240.000~B & 418~B ($\approx 574{\times}$) & Bước nhảy đều 60~s nén gần như tuyệt đối \\
-\addlinespace[3pt]
-5 cột khóa, đếm, tiền & \texttt{page\_\allowbreak{}id}, \texttt{total\_\allowbreak{}*},\newline \texttt{Decimal(38, 2)} & 2.640.000~B & 735.602~B ($\approx 718~\text{KiB}$) & Chiếm $\approx 32{,}8\%$ dung lượng bảng (4 hành vi thực không bị toàn 0) \\
-\addlinespace[3pt]
-Cột \texttt{unique\_\allowbreak{}users} & \texttt{AggregateFunction(}\newline\texttt{uniqHLL12, UInt64)} & 159.060.000~B & 1.506.638~B (1,437~MiB) & Nén 105,6${\times}$ nhờ \texttt{ORDER BY (page\_\allowbreak{}id, minute)} xếp cùng trang liền kề \\
-\addlinespace[3pt]
-Độ chính xác \texttt{uniqHLL12} & \texttt{page\_\allowbreak{}id = 42} / Toàn bộ 1.000 trang & 200 / 200.000 (\texttt{uniqExact}) & 202 (+1,00\%) / 201.514 (+0,76\%) & Nằm gọn trong biên sai số chuẩn lý thuyết $\approx 1{,}6\%$ \\
-\addlinespace[3pt]
-Kiểm chứng 3 giao dịch \texttt{refund} & Nạp 3 sự kiện \texttt{'refund'}, $-150{,}00$ (user đã mua) & $k = 1.768$; $\text{rev} = 109.580{,}64$; $u = 202$ & $k = 1.765$ ($-3$); $\text{rev} = 109.130{,}64$ ($-450{,}00$); $u = 202$ & Kiểu \texttt{Int64} + \texttt{'refund'} giảm đúng cả doanh thu và số đơn ròng; user giữ nguyên \\
-\addlinespace[3pt]
-Kiểm chứng gửi lặp 5 phút & Nạp trùng lô 5 phút đầu \texttt{page\_\allowbreak{}id = 42} & $\text{views} = 28.719$; $k = 1.765$; $\text{rev} = 109.130{,}64$; $u = 204$ (sau thêm 3 mã vãng lai) & $\text{views} = 31.099$ (+2.380); $k = 1.918$ (+153); $\text{rev} = 118.613{,}58$; $u = 204$ & HLL lũy đẳng ($\max(R, R) = R$), nhưng \texttt{SUM} KHÔNG lũy đẳng $\rightarrow$ cần dedup ở tầng nạp nếu yêu cầu chuẩn kế toán \\
+1. Streaming MV + HLL12 + Batch 500~ms (chưa tối ưu khóa) & Giảm $600{\times}$ dòng chạm đĩa ($36\text{M} \rightarrow 60\text{k}$), gánh đếm phân biệt lực lượng lớn và giữ độ tươi mới $< 1{,}5~\text{s}$. & Nếu dừng ở đây với khóa sai \texttt{(minute, page\_\allowbreak{}id)}, bảng vẫn nặng \textbf{40,32~MiB} và độ trễ $p_{95} = \mathbf{136{,}48~\text{ms}}$ (\textbf{Trượt SLO}). \\
+\addlinespace[2pt]
+2. Điểm sáng E1: \texttt{ORDER BY (page\_\allowbreak{}id, minute)} & Cắt \texttt{read\_\allowbreak{}rows} còn 4.096 nhờ \texttt{primary.idx} + \texttt{PREWHERE} và gom cột HLL cùng trang cạnh nhau để nén. & Rút bảng xuống \textbf{2,148~MiB} (riêng cột HLL nén $105{,}6{\times}$), hạ $p_{95}$ từ $136{,}48~\text{ms}$ xuống \textbf{8,06~ms} (\textbf{Đạt SLO}). \\
+\addlinespace[2pt]
+3. Điểm sáng E2: Tinh chỉnh \texttt{index\_\allowbreak{}granularity = 256} & Khắc phục cột HLL nặng 2,59~KiB/dòng, giảm \texttt{read\_\allowbreak{}rows} xuống 512 dòng (57,9~KiB) giảm tải CPU giải nén khi đồng thời cao. & Nâng trần thông lượng từ 956 lên \textbf{1.219,2~QPS} (+27,5\%) và giảm $p_{95}$ tại $C=128$ đi \textbf{2,45${\times}$} (Bảng~\ref{tab:ch5_concurrent}). \\
+\addlinespace[2pt]
+4. Điểm sáng E3: \texttt{Compact Part} + Merge nền & Đóng gói gọn mọi cột lô nhỏ 500~ms vào 1~tệp \texttt{data.bin} và gộp nền không khóa đọc qua MVCC cấp part. & Duy trì \textbf{16.795 đọc} với $p_{95} = 21{,}37~\text{ms}$ khi stream ($\Sigma r/N_{\text{raw}} = 0{,}200$) và giữ $p_{95} = 35{,}67~\text{ms}$ khi merge Wide Part 77,57~MiB. \\
 \bottomrule
 \end{tabularx}
 \end{table}
-\FloatBarrier
 
-\noindent\textbf{Liên hệ kế thừa trực tiếp từ chuỗi thực nghiệm E1--E3:}
-\begin{enumerate}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Kế thừa E1 (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}):} Chuyển tiền tố sang \texttt{page\_\allowbreak{}id} cắt \texttt{read\_\allowbreak{}rows} từ 60.000 xuống 4.096 (93,2\%), kéo $p_{95}$ từ 136,48~ms về 8,06~ms, nén riêng cột HLL tới 105,6${\times}$ (từ 159,06~MB còn 1,437~MiB) và thu gọn tổng dung lượng bảng 18,8${\times}$ ($40{,}32 \rightarrow 2{,}148~\text{MiB}$).
-    \item \textbf{Kế thừa E2 (Khắc phục tác động kích thước dòng lớn):} Ngược với bảng hẹp 44~B ở E2, mỗi dòng của \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state} nặng $\approx 2{,}64~\text{KiB}$ (2.699~B thô), nên ngưỡng mặc định \texttt{index\_\allowbreak{}granularity\_\allowbreak{}bytes = 10~MiB} tự động kích hoạt \textit{Adaptive Granularity} cắt đôi hạt xuống còn 4.096~dòng (\texttt{marks = 16}, \texttt{pk\_\allowbreak{}mem = 64~B}). Chủ động hạ tiếp xuống $g = 256$ giảm \texttt{read\_\allowbreak{}rows} xuống 512~dòng (\texttt{pk\_\allowbreak{}mem = 944~B}), giải phóng cổ chai CPU giải nén HLL ở tải đồng thời cao.
-    \item \textbf{Kế thừa E3 (Tiền tổng hợp MV + Compact Part):} Thu gọn lượng dòng chạm đĩa 600${\times}$ ($36\text{M} \rightarrow 60\text{k}$), kết hợp thử nghiệm nhánh \texttt{state\_\allowbreak{}g256} xác nhận HLL giữ nguyên $202 \rightarrow 202$ sau 3 lệnh \texttt{refund}, tăng đúng $+2$ lên 204 khi thêm 3 lượt xem khách mới rồi giữ bất biến $204 \rightarrow 204$ sau khi gửi trùng toàn bộ lô 5~phút.
-    \item \textbf{Cộng hưởng mã hóa chuyên biệt (\texttt{DoubleDelta}, \texttt{T64} và nén HLL):} Trong bảng tổng hợp 60.000~dòng, cột thời gian \texttt{minute} tăng đều 60~s đạt tỷ số nén $\approx 574{\times}$ (240.000~B còn 418~B) dưới bộ mã hóa \texttt{DoubleDelta + ZSTD(1)}, trong khi thanh ghi \texttt{unique\_\allowbreak{}users} (\texttt{uniqHLL12}, bản thô 159,06~MB) giảm gấp 105,6${\times}$ xuống còn 1,437~MiB khi các dòng cùng \texttt{page\_\allowbreak{}id} được gom sát nhau theo khóa sắp xếp; đồng thời trong quá trình quét 1~trang, tầng tối ưu hai pha \texttt{PREWHERE} lọc bỏ toàn bộ cột HLL ngoài 2~marks mục tiêu giúp giữ lượng giải nén ở mức 57,9~KiB~\cite{S16, A3}.
-\end{enumerate}
-
-\subsection{Thử nghiệm tải đọc đồng thời HTTP (\texorpdfstring{$C = 1\text{--}128$}{C = 1..128}) và tối ưu \texorpdfstring{$g = 256$}{g = 256}}
-Để kiểm chứng cam kết ``$p_{95} < 50~\text{ms}$ dưới tải đồng thời'', nhóm dùng bộ sinh tải HTTP đa luồng (\texttt{http.\allowbreak{}client} giữ kết nối, truy vấn ngẫu nhiên đều trên 1.000~\texttt{page\_\allowbreak{}id}, $n = 200\text{--}1.280$ lượt/mức, lỗi 0\%) đánh giá $g = 8.192$ và $g = 256$ (Bảng~\ref{tab:ch5_concurrent}, Hình~\ref{fig:fig5_2}a). Lưu ý ở phép đo đồng thời này, \texttt{max\_\allowbreak{}threads} được hạ chủ động từ 4 (ở Mục~5.3.1 đơn luồng) xuống \texttt{2} nhằm tránh tranh chấp quá tải luồng CPU (\textit{thread oversubscription}) trên máy chủ 8~nhân khi hàng chục truy vấn chạy song song.
+Bảng~\ref{tab:ch5_attribution} trả lời trực tiếp câu hỏi \textit{``kết quả Chương~5 là nhờ MergeTree hay nhờ MV/HLL?''}: Streaming MV và HLL chỉ làm bài toán giảm từ 36M xuống 60k dòng, nhưng vẫn không thể đạt SLO nếu thiếu sự phối hợp của 3~điểm sáng vật lý từ MergeTree. Kết quả thử tải đồng thời $C = 1\text{--}128$ (Bảng~\ref{tab:ch5_concurrent}, đặt \texttt{max\_\allowbreak{}threads = 2} tránh bão hòa luồng trên 8~nhân) và luồng \texttt{JSONEachRow} 500~ms (Bảng~\ref{tab:ch5_stream}, Hình~\ref{fig:fig5_2}) cho thấy tại $C \le 16$, $g = 256$ đạt $p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ (cần read-replica nếu $C = 64\text{--}128$ truy vấn lạnh cùng lúc); khi phát stream 500~ms song song 16~luồng đọc, \texttt{Compact Part} mặc định đạt thông lượng cao hơn +11,2\% so với ép \texttt{Wide Part}. Ngoài ra, hai kiểm chứng bổ sung về \textbf{hợp nhất nền Wide Part 77,57~MiB} (nạp sẵn 5~giờ dữ liệu với 250.000~user phân biệt/giờ để ép mỗi part vượt ngưỡng 10~MiB thành $\approx 15{,}65~\text{MiB/part}$, vẫn giữ $8.831$ đọc ở $p_{95} = 35{,}67~\text{ms}$) và \textbf{chi phí \texttt{FINAL} 5\%} (chỉ thêm $+1{,}45~\text{ms}$ trên 1~\texttt{page\_\allowbreak{}id}) được trình bày đầy đủ tại \textbf{Phụ lục~\ref{app:ch5_ext}}.
 
 \begin{table}[!htb]
 \centering
 \footnotesize
-\caption{Hiệu năng Dashboard HTTP đồng thời trên máy chủ \texttt{clickhouse-server 26.10.4.207} (8 nhân, tắt Cache là mặc định kiểm chuẩn)}
+\caption{Hiệu năng Dashboard HTTP đồng thời trên \texttt{clickhouse-server 26.10.4.207} (8~nhân, \texttt{max\_threads = 2}, tắt Cache)}
 \label{tab:ch5_concurrent}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccp{4.3cm}}
 \toprule
-\textbf{Cấu hình \& Cache} & \textbf{\begin{tabular}[c]{@{}c@{}}Số kết nối\\song song ($C$)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Tổng lượt\\đo ($n$)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Median\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$p_{95}$\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$p_{99}$\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Thông lượng\\(QPS)\end{tabular}} & \textbf{Đánh giá SLO $p_{95} < 50$ ms} \\
+\textbf{Cấu hình \& Cache} & \textbf{\begin{tabular}[c]{@{}c@{}}Kết nối\\($C$)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Lượt đo\\($n$)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Median\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$p_{95}$\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}$p_{99}$\\(ms)\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Thông lượng\\(QPS)\end{tabular}} & \textbf{Đánh giá SLO $p_{95} < 50$ ms} \\
 \midrule
 $g = 8.192$ (Cache TẮT) & 1 & 200 & 7,28 & 8,25 & 8,74 & 138,5 & Đạt \\
 $g = 8.192$ (Cache TẮT) & 16 & 640 & 15,72 & 25,69 & 33,15 & 942,4 & Đạt \\
@@ -1592,43 +1489,27 @@ $g = 8.192$ (Cache BẬT 5s) & 128 ($\approx 22\%$~hit) & 1.280 & 80,74 & 180,20
 $g = 256$ (Cache TẮT) & 1 & 200 & 5,65 & 6,38 & 7,73 & 170,2 & Đạt (Cải thiện 23\%) \\
 $g = 256$ (Cache TẮT) & 16 & 640 & 12,13 & 19,95 & 35,50 & 1.175,1 & Đạt (Nhanh hơn 22\%) \\
 $g = 256$ (Cache TẮT) & 64 & 1.280 & 40,63 & 83,07 & 102,97 & 1.188,9 & Med đạt, $p_{95}$ vượt nhẹ \\
-$g = 256$ (Cache TẮT) & 128 & 1.280 & 37,99 & 79,44 & 100,33 & 1.219,2 & Med đạt, $p_{95}$ giảm $2{,}45{\times}$ so với $g = 8.192$ \\
+$g = 256$ (Cache TẮT) & 128 & 1.280 & 37,99 & 79,44 & 100,33 & 1.219,2 & Med đạt, $p_{95}$ giảm $2{,}45{\times}$ vs $g = 8.192$ \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\noindent\textbf{Nhận định kỹ thuật trung thực từ Bảng~\ref{tab:ch5_concurrent}:}
-\begin{itemize}
-    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item Trên 1~nút 8~nhân tắt Query Cache và phân bố đều 1.000~trang lạnh, $g = 8.192$ bão hòa CPU giải nén+HLL tại $\approx 956~\text{QPS}$; hạ $g = 256$ (giảm 14,4${\times}$ đọc HLL) nâng trần lên \textbf{1.219,2~QPS} (+27,5\%) và rút $p_{95}$ tại $C = 128$ xuống \textbf{79,44~ms} (2,45${\times}$ nhanh hơn; lưu ý $C / \text{QPS} = 104{,}99~\text{ms} > p_{99}$ do khoảng 1\% truy vấn đuôi chịu chờ hàng đợi + đồng bộ client).
-    \item Tại $\le 16$ kết nối đồng thời, cả $g=256$ ($p_{95} = 19{,}95~\text{ms}$) và $g=8.192$ ($25{,}69~\text{ms}$) đều đạt sâu dưới SLO $< 50~\text{ms}$, đủ phục vụ hàng trăm người dùng làm mới định kỳ 5~giây + Query Cache trang nóng; để phục vụ $C = 64\text{--}128$ truy vấn lạnh cùng tích tắc dưới 50~ms cần nhân bản read-replica.
-\end{itemize}
-
-\subsection{Thử nghiệm luồng micro-batch \texorpdfstring{\texttt{JSONEachRow}}{JSONEachRow} mỗi 500~ms dưới 16 luồng đọc song song}
-Để kiểm chứng ảnh hưởng thực sự của cơ chế xả \texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500} ms lên độ tươi mới dữ liệu, áp lực gộp part và đọc đồng thời, nhóm thiết lập bảng \texttt{ENGINE = Null} nối qua Streaming MV sang \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state} và phát liên tiếp 30 micro-batch \texttt{JSONEachRow} (5.000 sự kiện/lô = 10.000~sự kiện/giây thực tế trong 15 giây = 150.000 sự kiện), đồng thời cho 16 luồng Dashboard đọc liên tục không tắt nghỉ trên chính bảng đích đó (Bảng~\ref{tab:ch5_stream}, Hình~\ref{fig:fig5_2}b). \textit{(Giới hạn phạm vi PoC: bài thử phát 30 micro-batch HTTP \texttt{JSONEachRow} trong 15 giây trực tiếp vào Null + MV chỉ kiểm chứng pha xử lý Streaming MV và merge nền ngắn hạn trước ngưỡng chuyển Wide Part 10~MiB --- chưa bao gồm chi phí Kafka Broker/consumer thật cũng như thử nghiệm độ bền nhiều giờ qua ngưỡng nâng cấp Compact $\rightarrow$ Wide).}
-
 \begin{table}[!htb]
 \centering
 \scriptsize
-\renewcommand{\arraystretch}{1.15}
+\renewcommand{\arraystretch}{1.12}
 \caption{Kết quả luồng micro-batch 500~ms qua Streaming MV dưới 16 luồng đọc song song (Compact mặc định vs Wide)}
 \label{tab:ch5_stream}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Chỉ số đo đạc (15~s phát liên tục, 16~luồng đọc)} & \textbf{Cấu hình chuẩn: Compact Part (\texttt{min\_\allowbreak{}bytes\_\allowbreak{}for\_\allowbreak{}wide\_\allowbreak{}part = 10~MiB})} & \textbf{Phản mẫu: Ép Wide Part (\texttt{min\_\allowbreak{}bytes\_\allowbreak{}for\_\allowbreak{}wide\_\allowbreak{}part = 0~B})} & \textbf{Ý nghĩa kỹ thuật} \\
+\textbf{Chỉ số (15~s phát, 16~đọc)} & \textbf{Compact (\texttt{min\_\allowbreak{}bytes\_\allowbreak{}for\_\allowbreak{}wide\_\allowbreak{}part = 10~MiB})} & \textbf{Ép Wide (\texttt{min\_\allowbreak{}bytes\_\allowbreak{}for\_\allowbreak{}wide\_\allowbreak{}part = 0~B})} & \textbf{Ý nghĩa kỹ thuật} \\
 \midrule
-Commit MV mỗi lô 5k JSON: $p_{50}$ / $p_{95}$ (max) & 16,55 / 49,72~ms (74,39) & 17,02 / 46,20~ms (75,98) & Đóng góp DB vào độ tươi mới chỉ $\approx 17\text{--}50~\text{ms}$, cùng 500~ms flush nằm gọn dưới 1,5~s \\
-\addlinespace
-Tổng số truy vấn đọc phục vụ đồng thời (15~s) & 16.795 truy vấn & 15.105 truy vấn & Compact Part giữ thông lượng đọc cao hơn +11,2\% \\
-\addlinespace
-Độ trễ đọc Dashboard song song: $p_{50}$ / $p_{95}$ & 13,87 / 21,37~ms & 15,15 / 25,96~ms & Đọc đồng thời khi đang stream \& merge vẫn đạt sâu dưới SLO $< 50$ ms \\
-\addlinespace
-Số \texttt{NewPart} sinh ra $\rightarrow$ Đỉnh / Cuối active parts & 30~$\rightarrow$ Đỉnh~5 / Sau 2~s: 5 (5~Compact) & 30~$\rightarrow$ Đỉnh~5 / Sau 2~s: 5 (5~Wide) & Trong cửa sổ thử nghiệm 15~s (30 batch), merge nền giữ ổn định ở 5 parts, không có dấu hiệu tích tụ parts \\
-\addlinespace
-Hoạt động merge nền (\texttt{system.\allowbreak{}part\_\allowbreak{}log}) & 5 merges / 93~ms / 30.000 \texttt{read\_\allowbreak{}rows} & 5 merges / 99~ms / 30.000 \texttt{read\_\allowbreak{}rows} & Tỷ lệ $\Sigma r / N_{\text{raw}} = 30.000 / 150.000 = 0{,}200$ (rất thấp so với 4,517 ở E3!) \\
-\addlinespace
-Dung lượng và phân mảnh tệp sau stream & 341.594~B (chỉ 5 tệp \texttt{data.bin}) & 343.710~B (gấp 7${\times}$ số tệp cột) & Xác nhận lý do tránh đặt \texttt{min\_\allowbreak{}bytes\_\allowbreak{}for\_\allowbreak{}wide\_\allowbreak{}part = 0} cho các lô nhỏ \\
+Commit MV lô 5k: $p_{50}$ / $p_{95}$ & 16,55 / 49,72~ms & 17,02 / 46,20~ms & Đóng góp DB vào độ tươi mới $< 50~\text{ms}$, cùng 500~ms flush đạt $< 1{,}5~\text{s}$ \\
+\addlinespace[2pt]
+Tổng truy vấn đọc / $p_{50}$ / $p_{95}$ & \textbf{16.795} / 13,87 / \textbf{21,37~ms} & 15.105 / 15,15 / 25,96~ms & Compact Part đạt thông lượng cao hơn +11,2\%, sâu dưới SLO $< 50$ ms \\
+\addlinespace[2pt]
+Parts \& Merge (\texttt{system.\allowbreak{}part\_\allowbreak{}log}) & 30~$\rightarrow$ cuối 5~Compact; 5~merges ($\Sigma r/N_{\text{raw}}=0{,}200$); 341,6~KiB & 30~$\rightarrow$ cuối 5~Wide; 5~merges; gấp $7{\times}$ số tệp cột & Merge nền kiểm soát chặt tích tụ part khi stream; tránh đặt ngưỡng Wide = 0~B \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1636,33 +1517,21 @@ Dung lượng và phân mảnh tệp sau stream & 341.594~B (chỉ 5 tệp \text
 \begin{figure}[!htb]
     \centering
     \IfFileExists{fig5_2.png}{
-        \includegraphics[width=0.94\textwidth,height=0.32\textheight,keepaspectratio]{fig5_2.png}
+        \includegraphics[width=0.94\textwidth,height=0.31\textheight,keepaspectratio]{fig5_2.png}
     }{
         \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.8cm}\textbf{[Chèn Hình 5.2 -- tệp \texttt{fig5\_\allowbreak{}2.png}]}\vspace{0.8cm}}}
     }
-    \caption{Kết quả kiểm chứng máy chủ \texttt{clickhouse-server 26.10.4.207} tại Chương 5: (a) Độ trễ $p_{95}$ \& thông lượng QPS ở tải đồng thời $C = 1\text{--}128$ ($g = 8.192$ vs $g = 256$); (b) Luồng \texttt{JSONEachRow} chu kỳ 500~ms qua Streaming MV dưới tải 16 luồng đọc song song (Compact vs Wide).}
+    \caption{Kết quả kiểm chứng PoC tại Chương~5: (a) Độ trễ $p_{95}$ \& QPS ở $C = 1\text{--}128$ ($g = 8.192$ vs $g = 256$); (b) Luồng \texttt{JSONEachRow} 500~ms qua Streaming MV dưới 16 luồng đọc song song (Compact vs Wide).}
     \label{fig:fig5_2}
 \end{figure}
 
-\subsection{Mở rộng kiểm chứng PoC: Hợp nhất Wide Part đồng thời và Chi phí \texttt{FINAL} 5\%}
-Để thu hẹp khoảng cách kiểm chứng pha chuyển trạng thái dài hạn và tính chi phí lớp khử trùng tài chính trên chính \texttt{clickhouse-server 26.10.4.207} (\texttt{laptop1}), nhóm thực hiện hai phép đo bổ sung~\cite{M6}:
-\begin{itemize}
-    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Hợp nhất nền Wide Part 77,57~MiB song song với 16 luồng đọc \& stream \texttt{Compact Part}:} Nạp sẵn 5~giờ dữ liệu (300.000~dòng HLL ở 5~Wide part $\approx 15{,}65~\text{MiB/part}$) rồi tiếp tục phát 20~micro-batch \texttt{JSONEachRow} (5.000~sự kiện/lô, \texttt{Compact Part} 26~KiB) qua \texttt{Null + MV} trong lúc 16~luồng đọc liên tục thực hiện \textbf{8.831~truy vấn} Dashboard (tắt Query Cache, \texttt{max\_\allowbreak{}threads = 2}). Kết quả trong \texttt{system.\allowbreak{}part\_\allowbreak{}log} ghi nhận merge nền gộp cả 5~Wide part thành 1~Wide part \textbf{77,57~MiB} (81.339.708~B, chạy 3.991~ms) và 3~Compact merge đồng thời, nhưng phía đọc vẫn đạt \textbf{$p_{50} = 19{,}82~\text{ms}$}, \textbf{$p_{95} = 35{,}67~\text{ms} < 50~\text{ms}$} và \textbf{$p_{99} = 46{,}11~\text{ms} < 50~\text{ms}$} nhờ cơ chế Part-level MVCC không khóa lẫn nhau.
-    \item \textbf{Định lượng chi phí \texttt{ReplacingMergeTree FINAL} trên luồng tài chính 5\%:} Nạp 1.800.000~giao dịch \texttt{checkout}/\texttt{refund} (ứng 5\% của 36M~sự kiện/giờ, chia 2~part chưa merge tổng 40,93~MiB, cố ý chứa 26~mã \texttt{event\_\allowbreak{}id} trùng lặp) vào bảng \texttt{financial\_\allowbreak{}events\_\allowbreak{}dedup}. Đo 10~lượt ấm cho thấy truy vấn theo trang \texttt{WHERE page\_\allowbreak{}id = 42} dùng \texttt{FINAL} đạt trung vị \textbf{9,98~ms} ($p_{95} = 10{,}81~\text{ms}$), chỉ nhỉnh hơn không \texttt{FINAL} (8,53~ms) đúng \textbf{+1,45~ms}; còn quét đối soát toàn bộ 1,8M~dòng với \texttt{FINAL} mất \textbf{51,12~ms} ($p_{95} = 94{,}22~\text{ms}$) và lọc chính xác 1.800.000 $\rightarrow$ 1.799.974 bản ghi duy nhất.
-\end{itemize}
-
-\section{Tình huống biên, Kiến trúc lai \& Ranh giới PoC vs. Mở rộng}
-\begin{itemize}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Dữ liệu đến muộn và Bù trừ giao dịch hoàn tiền:} Các bản ghi sự kiện từ thiết bị mất mạng gửi muộn nhiều giờ vẫn tự động định tuyến chính xác vào phân vùng tháng quá khứ nhờ \texttt{PARTITION BY toYYYYMM(\allowbreak{}minute)}, đồng thời sự kiện \texttt{'refund'} mang số âm trừ đồng bộ cả \texttt{net\_\allowbreak{}checkouts} (\texttt{Int64}) lẫn \texttt{net\_\allowbreak{}revenue} (\texttt{page\_\allowbreak{}id = 42}: $1.768 \rightarrow 1.765$) mà không cần đột biến phân đoạn cũ.
-    \item \textbf{Kiến trúc lai chuẩn công nghiệp (Hình~\ref{fig:fig5_3}):} \textbf{PostgreSQL} đảm nhận nguồn sự thật ACID (tài khoản, giỏ hàng, trạng thái đơn) và tra cứu điểm W3; tầng chuyển tiếp \textbf{Debezium CDC + Kafka}~\cite{P11} bắt thay đổi WAL PostgreSQL cùng luồng sự kiện trình duyệt; còn \textbf{ClickHouse} gánh trọn tải phân tích tổng hợp và Dashboard thời gian thực.
-\end{itemize}
+\section{Kiến trúc lai, Ranh giới PoC và Các trường hợp KHÔNG NÊN dùng ClickHouse}
+Trong kiến trúc lai sản xuất (Hình~\ref{fig:fig5_3}), \textbf{PostgreSQL} giữ vai trò nguồn sự thật ACID và tra cứu điểm W3; tầng \textbf{Debezium CDC + Kafka}~\cite{P11} truyền thay đổi WAL cùng sự kiện trình duyệt sang \textbf{ClickHouse} để phân tích tổng hợp và bù trừ giao dịch đến muộn theo \texttt{PARTITION BY toYYYYMM(\allowbreak{}minute)}. \textbf{Ranh giới PoC vs. Mở rộng:} Phép đo thực tế trên 1~nút đã chứng minh luồng \texttt{Null + Streaming MV + AggregatingMergeTree + ReplacingMergeTree} đạt chuẩn $p_{95} < 50~\text{ms}$ tới $C = 16$ không cache (kể cả khi stream 500~ms và merge Wide Part 77,57~MiB); trong khi kết nối Kafka Broker thật, Debezium CDC, cụm \texttt{ReplicatedMergeTree} (\texttt{insert\_\allowbreak{}deduplicate=1}) và read-replica cho $C = 64\text{--}128$ vẫn là thiết kế mở rộng chưa kiểm tải đa máy. Cuối cùng, cần \textbf{tránh sử dụng ClickHouse} trong 5~trường hợp: (1)~giao dịch ACID đa dòng/đa bảng; (2)~cập nhật/xóa điểm tần suất cao (gây bão \textit{Mutations}); (3)~tra cứu điểm siêu chọn lọc kiểu W3 ($< 5.000$~dòng); (4)~JOIN phức tạp nhiều bảng lớn dễ tràn RAM; và (5)~tập dữ liệu nhỏ dưới vài triệu dòng nơi hệ nhúng đơn giản hơn.
 
 \begin{figure}[!htb]
     \centering
     \IfFileExists{fig5_3.png}{
-        \includegraphics[width=0.88\textwidth,height=0.29\textheight,keepaspectratio]{fig5_3.png}
+        \includegraphics[width=0.88\textwidth,height=0.28\textheight,keepaspectratio]{fig5_3.png}
     }{
         \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.5cm}\textbf{[Chèn Hình 5.3 -- tệp \texttt{fig5\_\allowbreak{}3.png}]}\vspace{0.5cm}}}
     }
@@ -1670,51 +1539,20 @@ Dung lượng và phân mảnh tệp sau stream & 341.594~B (chỉ 5 tệp \text
     \label{fig:fig5_3}
 \end{figure}
 
-\needspace{5\baselineskip}
-\noindent\textbf{Tổng hợp định lượng Trước -- Sau tối ưu và Khuyến nghị tham số:}
-So sánh xuyên suốt chuỗi kiểm chứng PoC trên \texttt{clickhouse-server 26.10.4.207} cho thấy hiệu ứng cộng hưởng khi phối hợp đúng cả 3~điểm sáng MergeTree: chuyển từ \textbf{Bảng thô 12 cột (\texttt{tuple()})} sang \textbf{\texttt{AggregatingMergeTree} chưa tối ưu (\texttt{minute, page\_\allowbreak{}id})} mới chỉ giảm độ trễ trung vị từ 232,21~ms xuống 121,97~ms ($p_{95} = 136{,}48~\text{ms}$, vẫn trượt SLO $50~\text{ms}$ gần $3{\times}$); nhưng khi đảo khóa sang \textbf{\texttt{ORDER BY (page\_\allowbreak{}id, minute)}} và tinh chỉnh \textbf{$g = 256$}, dung lượng đĩa mỗi giờ rơi từ 703,05~MiB xuống \textbf{2,195~MiB} (nén $320{\times}$), lượng \texttt{read\_\allowbreak{}bytes} tụt từ 602,55~MiB xuống \textbf{57,9~KiB}, độ trễ đơn luồng đạt \textbf{5,92~ms} ($39{,}2{\times}$ nhanh hơn bảng thô), thông lượng bão hòa tăng lên \textbf{1.219,2~QPS}, còn khi phát stream 500~ms với Compact Part giữ $p_{95}$ đồng thời ở \textbf{21,37~ms} ($\Sigma r / N_{\text{raw}} = 0{,}200$) và ngay cả lúc merge Wide Part 77,57~MiB song song vẫn giữ $p_{95} = 35{,}67~\text{ms}$. Bức tranh này khẳng định bài học kỹ thuật then chốt: chỉ dùng Materialized View là chưa đủ nếu không đặt đúng tiền tố \texttt{ORDER BY} và kích thước hạt \texttt{index\_\allowbreak{}granularity} tương ứng độ rộng trạng thái HLL.
-
-\needspace{6\baselineskip}
-\noindent\textbf{Phân biệt rạch ròi Thực nghiệm PoC vs. Thiết kế Mở rộng:} Phép đo thực tế trên \texttt{clickhouse-server 26.10.4.207} chứng minh giải pháp chạy với bảng \texttt{Null + Streaming MV + AggregatingMergeTree + ReplacingMergeTree} (kèm kiểm chứng merge Wide Part 77,57~MiB đồng thời và \texttt{FINAL} 5\% chỉ tăng +1,45~ms ở Mục~5.3.5), đạt $p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ tới $C = 16$ kết nối không cache và giữ $p_{95} = 21{,}37~\text{ms}$ xuyên suốt 16.795 truy vấn khi stream micro-batch 500~ms ($\Sigma r / N_{\text{raw}} = 0{,}200$). Trong khi đó, kết nối Kafka Broker thật, tầng Debezium CDC, xác thực cụm \texttt{ReplicatedMergeTree} (\texttt{insert\_\allowbreak{}deduplicate=1}) và mở rộng ngang qua read-replica để đáp ứng $C = 64\text{--}128$ truy vấn không cache dưới $50~\text{ms}$ vẫn là phần \textit{thiết kế kiến trúc mở rộng} chưa triển khai cụm thực tế.
-
-\needspace{6\baselineskip}
-\section{Hạn chế và Khuyến nghị các trường hợp KHÔNG NÊN sử dụng ClickHouse}
-Để bảo đảm tính khách quan kỹ thuật, cần tránh dùng ClickHouse trong 5~kịch bản sau:
-\begin{enumerate}
-    \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
-    \item \textbf{Giao dịch tài chính ACID đa dòng / đa bảng (OLTP thuần túy):} ClickHouse chỉ nguyên tử cấp từng Data Part khi chèn lô; thiếu khóa mức dòng, 2PC hay \texttt{ROLLBACK} $\Rightarrow$ dùng PostgreSQL/MySQL/Oracle.
-    \item \textbf{Cập nhật hoặc xóa điểm tần suất cao:} Mutations (\texttt{ALTER TABLE ... UPDATE/\allowbreak{}DELETE}) buộc đọc, giải nén và ghi lại cả phân đoạn $\Rightarrow$ bão hòa I/O; trạng thái biến động nhanh nên đặt ở PostgreSQL/Redis.
-    \item \textbf{Tra cứu bản ghi đơn lẻ siêu chọn lọc (\textit{Point-lookup}):} Khối nén 64~KiB--1~MiB và hạt chỉ mục thưa khiến W3 thua B-tree (5,56 vs 1,16~ms) $\Rightarrow$ dùng B-tree hoặc key--value store.
-    \item \textbf{JOIN phức tạp trên nhiều bảng lớn:} Hash Join mặc định nạp bảng bên phải vào RAM dễ gây tràn bộ nhớ (OOM) và thiếu CBO đảo thứ tự nối $\Rightarrow$ ưu tiên Star Schema hoặc làm phẳng trước khi nạp.
-    \item \textbf{Tập dữ liệu nhỏ (dưới vài triệu dòng):} Chi phí khởi tạo AST, điều phối luồng và giải nén khiến ClickHouse không nhanh hơn rõ rệt so với DuckDB/PostgreSQL trong khi vận hành phức tạp hơn.
-\end{enumerate}
-
 \chapter*{KẾT LUẬN CHUNG}
 \phantomsection
 \addcontentsline{toc}{chapter}{Kết luận chung}
 \markboth{KẾT LUẬN CHUNG}{KẾT LUẬN CHUNG}
 
-Báo cáo đã hoàn chỉnh bức tranh toàn diện về hệ quản trị cơ sở dữ liệu \textbf{ClickHouse} từ kiến trúc nền tảng, giải phẫu điểm sáng \textbf{MergeTree}, thực nghiệm kiểm soát tham số, đối chứng với cả PostgreSQL và DuckDB đến thiết kế giải pháp và kiểm chứng PoC thời gian thực qua 4~đóng góp chính:
-
+Báo cáo đã chứng minh xuyên suốt luận điểm về \textbf{ClickHouse} và điểm sáng lưu trữ cốt lõi \textbf{MergeTree} trên cả 4~khía cạnh --- từ định vị kiến trúc, giải phẫu cơ chế, thực nghiệm đối chứng đa hệ quản trị đến vận dụng vào bài toán thực tế:
 \begin{enumerate}
     \setlength{\itemsep}{3pt}
     \setlength{\parskip}{0pt}
     \setlength{\parsep}{0pt}
-    \item \textbf{Giới thiệu DBMS mới \& Giải phẫu điểm sáng MergeTree (Chương 1--3):} Bên cạnh kiến trúc DBMS đầy đủ (Push-based Vectorized \texttt{QueryPipeline}, \texttt{PREWHERE}, Part-level MVCC, External Spill và Keeper Raft), MergeTree khẳng định bản sắc qua phân đoạn cột bất biến, chỉ mục chính thưa \texttt{primary.idx} (21.978~B RAM), tuần tự hóa thưa (\texttt{SerializationSparse}) và hợp nhất nền liên tục. Chuỗi thực nghiệm có kiểm soát (E1--E3) cùng kiểm chứng mở rộng cho thấy khóa \texttt{ORDER BY} quyết định giải thuật cắt tỉa (99,95\%, tăng tốc $7{,}76{\times}$, $p = 0{,}00002$); mốc $g = 8.192$ cân bằng tối ưu trên bảng hẹp 44~B ($p \ge 0{,}121$); gom lô lớn triệt tiêu $\Sigma r / N$ từ 4,517 xuống 1,000 ($p = 0{,}00014$); Projection giải quyết W4 còn 7,30~ms ($6{,}90{\times}$); còn External Spill bảo vệ OOM và hoàn tất 10M \texttt{GROUP BY} với 144,70~MiB RAM.
-
-    \item \textbf{Đối chiếu đa hệ quản trị với PostgreSQL~18.6 \& DuckDB~2.0.1 (Chương 1 \& 4):} Thực nghiệm đối chứng với PostgreSQL~18.6 xác nhận ClickHouse vượt trội $13{,}42{\times}\text{--}36{,}00{\times}$ ở quét tổng hợp/lọc cột phụ và gọn hơn 80,96\% dung lượng đĩa, còn PG2 B-tree thắng ở tra cứu điểm siêu hẹp (1,16 vs 5,56~ms, hòa vốn $\sim 20.000$ truy vấn). Khi đối chứng bổ sung cùng hệ cột trên \texttt{laptop1}, DuckDB~2.0.1 nhúng nội tiến trình nhanh hơn ở truy vấn đơn người dùng nóng RAM (3,23 vs 8,65~ms ở W1; 33,13 vs 52,96~ms ở W4, hòa ở W0 $p = 0{,}123$), trong khi ClickHouse nén đĩa gọn hơn 12,9\%--16,9\%, lật ngược W4 còn 7,30~ms với Projection và gánh đồng thời tải stream nhiều kết nối.
-
-    \item \textbf{Ứng dụng giải quyết bài toán thực tế Clickstream 10k~events/s (Chương 5):} Áp dụng đồng bộ 3~điểm sáng MergeTree (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}, tinh chỉnh $g = 256$ cho cột HLL 2,59~KiB/dòng, và \texttt{Compact Part} + Streaming MV 500~ms) cho thấy giải pháp đạt SLO $< 50~\text{ms}$ tới $C = 16$ kết nối không cache ($p_{95} = 19{,}95~\text{ms}$, trần 1.219,2~QPS), giữ đọc song song $p_{95} = 21{,}37~\text{ms}$ khi stream và $35{,}67~\text{ms}$ ngay cả lúc merge Wide Part 77,57~MiB, đồng thời xử lý bù trừ \texttt{refund} và khử trùng 2~tầng (\texttt{FINAL} 5\% chỉ thêm +1,45~ms).
-
-    \item \textbf{Tính minh bạch khoa học và Định hướng triển khai sản xuất:} Toàn bộ kết quả tách bạch rạch ròi giữa số đo thực tế trên môi trường 1~nút (đối chiếu qua SHA-256, \texttt{EXPLAIN} và \texttt{system.\allowbreak{}query\_\allowbreak{}log}/\texttt{part\_\allowbreak{}log}) với các phần thiết kế kiến trúc mở rộng cụm chưa kiểm tải đa máy, làm cơ sở vững chắc để phân tuyến khối lượng công việc trong kiến trúc lai OLTP--OLAP.
-\end{enumerate}
-
-\noindent\textbf{Hướng mở rộng thực tế tiếp theo:}
-\begin{enumerate}
-    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item Triển khai cụm \texttt{ReplicatedMergeTree} + Apache Kafka + Debezium CDC trên nhiều máy để đo độ trễ đầu-cuối ($p_{95}/p_{99}$) và xác thực \texttt{insert\_\allowbreak{}deduplicate=1} trên cụm phân tán~\cite{S17, V4, P11}.
-    \item Thực nghiệm đối chứng trực tiếp PostgreSQL BRIN kết hợp \texttt{CLUSTER} định kỳ cùng Apache Druid trên tải hỗn hợp đọc--ghi và tính kiểm định Mann--Whitney~U đầy đủ từ log thô \texttt{crossdb-v3} của Chương~4.
-    \item Kiểm chứng ngoại suy ngoài mẫu cho mô hình hồi quy pha nạp E3 ở các cỡ lô trung gian $B = 250\text{k}/500\text{k}$ kèm đo lường mức tiêu thụ RAM và băng thông ghi SSD đỉnh trong quá trình hợp nhất nền.
+    \item \textbf{Định vị DBMS & Bản sắc MergeTree (Chương 1--3):} Tách bạch tầng nền tảng CPU/cột chung khỏi điểm sáng \textbf{MergeTree} (Data Part bất biến sắp xếp \texttt{ORDER BY}, chỉ mục thưa \texttt{primary.idx} $O(N/g)$ không ép \texttt{UNIQUE}, và hợp nhất nền liên tục). Chuỗi kiểm chứng có kiểm soát trên 30M~dòng xác nhận tiền tố \texttt{ORDER BY} quyết định hiệu quả cắt tỉa (99,95\%, $7{,}76{\times}$, $p = 0{,}00002$); trên bảng hẹp 44~B/dòng, $g = 8.192$ cân bằng tối ưu ($p \ge 0{,}121$); tăng lô nạp giảm đọc lặp merge $\Sigma r / N$ từ 4,517 về 1,000 ($p = 0{,}00014$); còn \texttt{PROJECTION} và \textit{External Spill} khắc phục giới hạn lọc ngoài khóa và tràn RAM.
+    \item \textbf{Đối chứng cân bằng với PostgreSQL~18.6 & DuckDB~2.0.1 (Chương 4):} Trên cấu hình thử nghiệm đã thiết lập, MergeTree vượt trội ở tổng hợp quét rộng và lọc cột phụ so với PostgreSQL chưa \texttt{CLUSTER} ($13{,}42{\times}\text{--}36{,}00{\times}$ nhanh hơn, gọn hơn 80,96\% đĩa), trong khi PostgreSQL B-tree thắng ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms, hòa vốn bậc $\sim 20.000$ truy vấn). Trước DuckDB~2.0.1, DuckDB nhanh hơn ở truy vấn 1~người dùng nóng RAM, còn ClickHouse gọn đĩa hơn 12,9\%--16,9\%, tăng tốc W4 bằng \texttt{PROJECTION} ngang hàng (14,39 vs 33,13~ms) và phục vụ đồng thời nhiều kết nối đọc--ghi liên tục.
+    \item \textbf{Ứng dụng nâng cao Clickstream 10k~events/s (Chương 5):} Phối hợp đúng 3~điểm sáng MergeTree (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}, $g = 256$ cho cột HLL, \texttt{Compact Part} + Streaming MV 500~ms) quyết định ranh giới đạt/trượt SLO: đưa độ trễ từ 136,48~ms (sai khóa) về 5,92~ms, giữ $p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ tới $C = 16$ không cache (1.219,2~QPS) và $p_{95} \le 35{,}67~\text{ms}$ khi đang stream hoặc merge Wide Part 77,57~MiB.
+    \item \textbf{Minh bạch khoa học & Hướng mở rộng:} Mọi kết luận đều giới hạn chặt trong cấu hình 1~nút đã đo; các bước tiếp theo gồm triển khai cụm \texttt{ReplicatedMergeTree} + Kafka thật + Debezium CDC~\cite{S17, V4, P11}, đối chứng PostgreSQL \texttt{CLUSTER} định kỳ cùng Apache Druid, và kiểm chứng ngoại suy các cỡ lô nạp trung gian $B = 250\text{k}/500\text{k}$.
 \end{enumerate}
 
 \begin{thebibliography}{99}
@@ -1870,9 +1708,84 @@ Hình 3.2 & Vẽ bằng Python (Matplotlib v3.11.2) theo bố cục 4 ô (\textt
 \addlinespace
 Hình 3.3 & Biểu đồ 2 ô kết xuất trực tiếp từ dữ liệu thực nghiệm (không dùng AI tạo ảnh). & Số liệu thực nghiệm thật 100\%: ô (a) lấy từ \texttt{estimated\_\allowbreak{}vs\_\allowbreak{}actual.csv} và \texttt{model.json} (E1 holdout 30M trên \texttt{laptop1}); ô (b) lấy từ \texttt{model\_\allowbreak{}and\_\allowbreak{}provenance.json} và \texttt{Trung\_\allowbreak{}binh\_\allowbreak{}3\_\allowbreak{}run\_\allowbreak{}3\_\allowbreak{}batch.csv} (E3 trên \texttt{laptop\_\allowbreak{}i5}). Khớp hoàn toàn Bảng~\ref{tab:e1_forecast} và Bảng~\ref{tab:e3_forecast}. \\
 \addlinespace
-Hình 5.1, 5.3 & Sơ đồ khối vector dựng từ mã nguồn Matplotlib (200 dpi, không dùng AI tạo ảnh). & Sơ đồ kiến trúc giải pháp Chương 5, kết hợp Kafka Engine (\texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500~ms}), MV (\texttt{total\_\allowbreak{}checkouts Int64}, \texttt{refund}), AggregatingMergeTree (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}, $g = 256/8192$), Debezium CDC~\cite{P11} và các thông số thực đo máy chủ 26.10.4.207. \\
+Hình 5.1, 5.3 & Sơ đồ khối vector dựng từ mã nguồn Matplotlib (200 dpi, không dùng AI tạo ảnh). & Sơ đồ kiến trúc giải pháp Chương 5, kết hợp Kafka Engine (\texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500~ms}), MV (\texttt{total\_\allowbreak{}checkouts Int64}, \texttt{refund}), AggregatingMergeTree (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}, hai cấu hình $g = 256$ và $g = 8.192$), Debezium CDC~\cite{P11} và các thông số thực đo máy chủ 26.10.4.207. \\
 \addlinespace
 Hình 5.2 & Biểu đồ 2 ô kết xuất trực tiếp bằng Matplotlib từ tệp log JSON thực nghiệm (200 dpi). & Số liệu thực đo 100\% trên thực thể cô lập \texttt{clickhouse-server 26.10.4.207} (\url{http://127.0.0.1:18123}): ô (a) tải HTTP đồng thời $C = 1\text{--}128$ ($g = 8.192$ vs $g = 256$); ô (b) luồng 500~ms \texttt{JSONEachRow} qua MV đồng thời 16 luồng đọc (Compact Part vs Wide Part). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% -------------------- PHỤ LỤC B --------------------
+\chapter{MÃ DDL VÀ KIỂM CHỨNG MỞ RỘNG CHO CASE STUDY CHƯƠNG 5}
+\label{app:ch5_ext}
+
+Phụ lục này lưu trữ mã DDL triển khai đầy đủ 3~tầng của bài toán Chương~5 cùng các phép đo kiểm chứng phụ trợ (phân giải dung lượng từng cột, sai số \texttt{uniqHLL12}, bù trừ \texttt{refund}, gửi lặp, hợp nhất nền Wide Part 77,57~MiB và chi phí \texttt{ReplacingMergeTree FINAL} 5\%) nhằm giữ cho thân \textbf{Chương~5} cô đọng đúng tỷ trọng luận điểm chính.
+
+\section*{B.1. Mã DDL đầy đủ cho luồng 3 tầng và Khử trùng 2 chế độ}
+\begin{tcolorbox}[sqlblock]
+\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}\footnotesize\setstretch{1.02}
+\begin{verbatim}
+-- TẦNG 1: KAFKA ENGINE (PROFILE ĐẶT stream_flush_interval_ms = 500)
+CREATE TABLE default.clickstream_kafka (
+    event_time DateTime, user_id UInt64, page_id UInt32,
+    event_type Enum8('view'=1,'add_to_cart'=2,'checkout'=3,'refund'=4),
+    revenue Decimal(18, 2)
+) ENGINE = Kafka SETTINGS kafka_broker_list = 'kafka:9092',
+    kafka_topic_list = 'ecommerce_clicks', kafka_format = 'JSONEachRow',
+    kafka_group_name = 'ch_clickstream', kafka_max_block_size = 65536;
+
+-- TẦNG 2: STREAMING MV GIA TĂNG & BÙ TRỪ REFUND
+CREATE MATERIALIZED VIEW default.clickstream_mv
+TO default.clickstream_1m_state AS
+SELECT toStartOfMinute(event_time) AS minute, page_id,
+    countIf(event_type = 'view')        AS total_views,
+    countIf(event_type = 'add_to_cart') AS total_add_to_carts,
+    sumIf(toInt64(1), event_type = 'checkout')
+      + sumIf(toInt64(-1), event_type = 'refund') AS total_checkouts,
+    sum(revenue) AS total_revenue, uniqHLL12State(user_id) AS unique_users
+FROM default.clickstream_kafka GROUP BY minute, page_id;
+
+-- LỚP KHỬ TRÙNG TÀI CHÍNH 5% (checkout/refund)
+CREATE TABLE default.financial_events_dedup (
+    event_id UUID, event_time DateTime, page_id UInt32, user_id UInt64,
+    event_type Enum8('checkout'=3, 'refund'=4), revenue Decimal(18, 2),
+    ingest_ver UInt64
+) ENGINE = ReplacingMergeTree(ingest_ver) PARTITION BY toYYYYMM(event_time)
+ORDER BY (toDate(event_time), page_id, event_id);
+-- Đối soát: SELECT page_id, sum(revenue) FROM financial_events_dedup FINAL
+\end{verbatim}
+\end{tcolorbox}
+
+\section*{B.2. Phân giải cột, Kiểm chứng \texttt{refund}/gửi lặp và Wide Part / \texttt{FINAL} 5\%}
+Bảng~\ref{tab:ch5_columns} trình bày chi tiết từng cột của \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state} ($g = 8.192$), độ chính xác \texttt{uniqHLL12}, bù trừ \texttt{refund} và kiểm chứng tính lũy đẳng khi gửi lặp 5~phút. Song song đó, hai phép đo bổ sung trên \texttt{clickhouse-server 26.10.4.207} (\texttt{laptop1})~\cite{M6} xác nhận:
+\begin{itemize}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Hợp nhất Wide Part 77,57~MiB đồng thời 16 luồng đọc \& stream \texttt{Compact Part}:} Khởi tạo sẵn 5~giờ dữ liệu với mật độ 250.000~\texttt{user\_\allowbreak{}id} phân biệt/giờ (300.000~dòng HLL; mật độ user/bucket cao hơn kịch bản 1~giờ ở Bảng~\ref{tab:ch5_36m} nên từng part vượt ngưỡng 10~MiB đạt $\approx 15{,}65~\text{MiB/part}$ thành \texttt{Wide Part}), sau đó phát 20~lô \texttt{JSONEachRow} (\texttt{Compact Part} 26~KiB) qua \texttt{Null + MV} trong lúc 16~luồng đọc thực hiện \textbf{8.831~truy vấn} (\texttt{max\_\allowbreak{}threads = 2}). Nhật ký \texttt{system.\allowbreak{}part\_\allowbreak{}log} ghi nhận gộp cả 5~Wide part thành 1~Wide part \textbf{77,57~MiB} (81.339.708~B, 3.991~ms) và 3~Compact merge đồng thời, còn độ trễ đọc vẫn giữ \textbf{$p_{50} = 19{,}82~\text{ms}$}, \textbf{$p_{95} = 35{,}67~\text{ms} < 50~\text{ms}$} và \textbf{$p_{99} = 46{,}11~\text{ms} < 50~\text{ms}$} nhờ MVCC cấp part.
+    \item \textbf{Chi phí \texttt{ReplacingMergeTree FINAL} trên luồng tài chính 5\%:} Nạp 1.800.000~giao dịch \texttt{checkout}/\texttt{refund} (chia 2~part tổng 40,93~MiB, cố ý cài 26~mã \texttt{event\_\allowbreak{}id} trùng) vào \texttt{financial\_\allowbreak{}events\_\allowbreak{}dedup}. Truy vấn theo \texttt{page\_\allowbreak{}id = 42} dùng \texttt{FINAL} ($n=10$) đạt \textbf{9,98~ms} ($p_{95} = 10{,}81~\text{ms}$), chỉ cộng \textbf{+1,45~ms} so với không \texttt{FINAL} (8,53~ms); còn quét đối soát đủ 1,8M~dòng với \texttt{FINAL} đạt \textbf{51,12~ms} ($p_{95} = 94{,}22~\text{ms}$) và lọc chính xác $1.800.000 \rightarrow 1.799.974$ bản ghi duy nhất.
+\end{itemize}
+
+\begin{table}[!htb]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\caption[Dung lượng nén theo cột, sai số HLL12, refund và gửi lặp 5 phút]{Dung lượng nén theo cột (\texttt{system.parts\_columns}), sai số HLL12, kiểm chứng \texttt{refund} và gửi lặp 5 phút}
+\label{tab:ch5_columns}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{3.55cm} >{\raggedright\arraybackslash}p{2.45cm} >{\raggedright\arraybackslash}p{2.85cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Hạng mục / Phép kiểm chứng} & \textbf{Kiểu dữ liệu / Kịch bản} & \textbf{Trước / Giá trị chuẩn} & \textbf{Sau / Thực đo thực tế} & \textbf{Kết luận kỹ thuật} \\
+\midrule
+Cột \texttt{minute} & \texttt{DateTime} (\texttt{DoubleDelta, ZSTD(1)}) & 240.000~B & 418~B ($\approx 574{\times}$) & Bước nhảy đều 60~s nén gần như tuyệt đối \\
+\addlinespace[2pt]
+5 cột khóa, đếm, tiền & \texttt{page\_\allowbreak{}id}, \texttt{total\_\allowbreak{}*}, \texttt{Decimal(38, 2)} & 2.640.000~B & 735.602~B ($\approx 718~\text{KiB}$) & Chiếm $\approx 32{,}8\%$ dung lượng bảng \\
+\addlinespace[2pt]
+Cột \texttt{unique\_\allowbreak{}users} & \texttt{AggregateFunction(}\newline\texttt{uniqHLL12, UInt64)} & 159.060.000~B & 1.506.638~B (1,437~MiB) & Nén 105,6${\times}$ nhờ \texttt{ORDER BY (page\_\allowbreak{}id, minute)} \\
+\addlinespace[2pt]
+Độ chính xác \texttt{uniqHLL12} & \texttt{page\_\allowbreak{}id = 42} / Toàn bộ 1.000 trang & 200 / 200.000 (\texttt{uniqExact}) & 202 (+1,00\%) / 201.514 (+0,76\%) & Nằm gọn trong biên sai số chuẩn $\approx 1{,}6\%$ \\
+\addlinespace[2pt]
+Kiểm chứng 3 giao dịch \texttt{refund} & Nạp 3 sự kiện \texttt{'refund'}, $-150{,}00$ & $k = 1.768$; $\text{rev} = 109.580{,}64$; $u = 202$ & $k = 1.765$ ($-3$); $\text{rev} = 109.130{,}64$; $u = 202$ & Kiểu \texttt{Int64} + \texttt{'refund'} giảm đúng doanh thu \& số đơn \\
+\addlinespace[2pt]
+Kiểm chứng gửi lặp 5 phút & Nạp trùng lô 5 phút đầu \texttt{page\_\allowbreak{}id = 42} & $\text{views} = 28.719$; $k = 1.765$; $\text{rev} = 109.130{,}64$; $u = 204$ & $\text{views} = 31.099$ (+2.380); $k = 1.918$; $\text{rev} = 118.613{,}58$; $u = 204$ & HLL lũy đẳng; \texttt{SUM} cộng đúp $\rightarrow$ cần dedup 2~lớp \\
 \bottomrule
 \end{tabularx}
 \end{table}
