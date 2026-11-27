@@ -369,6 +369,72 @@ Keeper Raft \& Distributed & Điều phối nhân bản \texttt{ReplicatedMergeT
 \end{tabularx}
 \end{table}
 
+\section{Cài đặt, Cấu hình, Vận hành và Demo chức năng cơ bản}
+Để hoàn chỉnh phần triển khai thực hành của một hệ quản trị cơ sở dữ liệu trước khi đi sâu vào giải phẫu \texttt{MergeTree}, nhóm thực hiện cài đặt, cấu hình, vận hành và chạy demo chức năng cơ bản của ClickHouse trên môi trường \textbf{Ubuntu~26.04.1 LTS (WSL2)}, đồng thời lưu toàn bộ hướng dẫn tái lập chi tiết cùng mã nguồn phụ trợ trên kho GitHub chính thức~\cite{M6}.
+
+\noindent\textbf{1. Quy trình cài đặt 6 bước từ kho APT chính thức (\texttt{stable}):} Khác với phiên bản \texttt{26.10.3.7} tại thời điểm khóa giao thức ban đầu (\texttt{wsl\_\allowbreak{}xeon}, \texttt{laptop\_\allowbreak{}i5}), kho \texttt{stable/main} của ClickHouse cập nhật liên tục bản vá theo nhánh \texttt{26.10.x}; do đó khi cài đặt cần kiểm tra phiên bản thực tế ở mục \texttt{Candidate} của \texttt{apt-cache policy clickhouse-server}:
+\begin{enumerate}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Chuẩn bị môi trường Ubuntu:} Chạy \texttt{apt-get update} và cài đặt các gói truyền tải bảo mật (\texttt{apt-transport-https}, \texttt{ca-certificates}, \texttt{curl}, \texttt{gnupg}).
+    \item \textbf{Nhập khóa GPG chính thức:} Tải và chuyển đổi khóa từ kho ClickHouse vào \texttt{/usr/\allowbreak{}share/\allowbreak{}keyrings/\allowbreak{}clickhouse-keyring.gpg}.
+    \item \textbf{Khai báo kho lưu trữ \texttt{stable}:} Ghi cấu hình \texttt{https://packages.clickhouse.com/deb stable main} theo kiến trúc hệ thống (\texttt{dpkg --print-architecture}) vào \texttt{/etc/\allowbreak{}apt/\allowbreak{}sources.list.d/\allowbreak{}clickhouse.list} rồi cập nhật lại danh mục gói (\texttt{apt-get update}).
+    \item \textbf{Cài đặt máy chủ và trình khách:} Chạy \texttt{apt-get install -y clickhouse-server clickhouse-client} (nhập mật khẩu cho tài khoản \texttt{default} khi được hỏi). \textit{Kết quả kiểm tra \texttt{apt-cache} trên \texttt{laptop1}:} máy chủ đang cài bản \texttt{26.10.4.207} (mục \texttt{Candidate} kho phát hành tới \texttt{26.10.10.3}).
+    \item \textbf{Khởi động \& Kiểm tra dịch vụ:} Chạy \texttt{service clickhouse-server start} và xác nhận trạng thái bằng \texttt{service clickhouse-server status} $\rightarrow$ dịch vụ hoạt động ổn định (\texttt{Active: active (running)}, \texttt{Main PID: 298}).
+    \item \textbf{Kết nối thử và xác minh phiên bản:} Đăng nhập qua \texttt{clickhouse-client --password} và thực thi \texttt{SELECT version();} $\rightarrow$ trả về \texttt{26.10.4.207} (múi giờ \texttt{Asia/\allowbreak{}Bangkok}).
+\end{enumerate}
+
+\noindent\textbf{2. Cấu hình dịch vụ, bảo mật \& Vận hành:}
+\begin{itemize}
+    \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Cấu hình máy chủ \& phân tách mật khẩu:} Tham số hệ thống đặt tại \texttt{/etc/\allowbreak{}clickhouse-server/\allowbreak{}config.xml} và \texttt{users.xml} (tách phần ghi đè vào \texttt{config.d/} và \texttt{users.d/}). Để tuyệt đối không lộ thông tin xác thực trên kho mã nguồn công khai, cấu hình đăng nhập được tách ra tệp XML riêng ngoài repo (\texttt{\textasciitilde/.config/\allowbreak{}mergetree-study/\allowbreak{}client.xml}, phân quyền \texttt{chmod 600}; mẫu dựng sẵn tại \texttt{configs/\allowbreak{}client.example.xml}~\cite{M6}).
+    \item \textbf{Hai cổng giao tiếp tách biệt:} Dịch vụ lắng nghe đồng thời trên \texttt{127.0.0.1:9000} (giao thức nhị phân \textit{Native TCP} cho \texttt{clickhouse-client}) và \texttt{127.0.0.1:8123} (giao thức \textit{HTTP REST} cho bộ script thực nghiệm Python điều khiển bởi \texttt{configs/\allowbreak{}protocol.json}).
+    \item \textbf{Vận hành \& Giám sát:} Quản trị dịch vụ qua \texttt{service clickhouse-server status/\allowbreak{}stop/\allowbreak{}start}, kiểm tra log tại \texttt{/var/\allowbreak{}log/\allowbreak{}clickhouse-server/}, theo dõi vòng đời phân đoạn và hiệu năng câu truy vấn trực tiếp qua các bảng hệ thống (\texttt{system.\allowbreak{}parts}, \texttt{system.\allowbreak{}query\_\allowbreak{}log}, \texttt{system.\allowbreak{}merges})~\cite{S6, S10, S11}, và kiểm tra nhanh toàn bộ đường ống bằng lệnh \texttt{python3 scripts/\allowbreak{}smoke\_\allowbreak{}test.py}~\cite{M6}.
+\end{itemize}
+
+\noindent\textbf{3. Demo chức năng cơ bản (DDL, Nạp dữ liệu, Tổng hợp SQL \& Kiểm tra Part):} Khối lệnh dưới đây và Hình~\ref{fig:fig1_1} minh họa đầy đủ chuỗi thao tác cơ bản thực thi trực tiếp trên \texttt{clickhouse-client}: tạo cơ sở dữ liệu, định nghĩa bảng \texttt{MergeTree}, chèn 4~sự kiện mẫu, truy vấn tổng hợp có lọc điều kiện (\texttt{countIf}/\texttt{sum}), và kiểm tra ngay sự hình thành của phân đoạn vật lý \texttt{all\_\allowbreak{}1\_\allowbreak{}1\_\allowbreak{}0} (\texttt{Compact}, 4~dòng, 2~marks, 1,58~KiB) trước khi dọn sạch database demo.
+
+\begin{tcolorbox}[sqlblock]
+\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}\footnotesize\setstretch{1.02}
+\begin{verbatim}
+-- Cài đặt & kết nối (WSL2 Ubuntu):
+-- apt-get install -y clickhouse-server clickhouse-client
+-- service clickhouse-server start && service clickhouse-server status
+-- export CH_CONFIG="$HOME/.config/mergetree-study/client.xml"
+-- clickhouse-client --config-file="$CH_CONFIG" --password
+
+CREATE DATABASE IF NOT EXISTS mtr_demo_basic;
+CREATE TABLE mtr_demo_basic.events_demo (
+    event_time DateTime, page_id UInt32, user_id UInt64,
+    event_type LowCardinality(String), revenue Decimal(10, 2)
+) ENGINE = MergeTree() ORDER BY (page_id, event_time);
+
+INSERT INTO mtr_demo_basic.events_demo VALUES
+    ('2026-11-26 10:00:05', 42, 1001, 'view', 0.00),
+    ('2026-11-26 10:00:12', 42, 1002, 'checkout', 150.50),
+    ('2026-11-26 10:01:03', 15, 1003, 'view', 0.00),
+    ('2026-11-26 10:01:20', 42, 1002, 'refund', -150.50);
+
+SELECT page_id, count() AS events, countIf(event_type = 'view') AS views,
+       sum(revenue) AS net_revenue
+FROM mtr_demo_basic.events_demo GROUP BY page_id ORDER BY page_id;
+
+SELECT name, part_type, active, rows, marks,
+       formatReadableSize(bytes_on_disk) AS disk_size
+FROM system.parts WHERE database = 'mtr_demo_basic' AND active = 1;
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{figure}[!htb]
+    \centering
+    \IfFileExists{fig1_1.png}{
+        \includegraphics[width=0.96\textwidth,height=0.33\textheight,keepaspectratio]{fig1_1.png}
+    }{
+        \fbox{\parbox{0.9\textwidth}{\centering\vspace{0.6cm}\textbf{[Chèn Hình 1.1 -- Ảnh kết quả cài đặt, service \& demo CLI: \texttt{fig1\_\allowbreak{}1.png}]}\vspace{0.6cm}}}
+    }
+    \caption[Kết quả cài đặt, kiểm tra dịch vụ và demo SQL cơ bản trên WSL2]{Kết quả thực tế trên WSL2 Ubuntu~26.04.1~LTS: (a)~trạng thái gói APT, \texttt{service clickhouse-server status}, phân quyền \texttt{client.xml} và 2~cổng \texttt{9000/8123}; (b)~demo SQL cơ bản và quan sát \texttt{system.\allowbreak{}parts} trên \texttt{clickhouse-client 26.10.4.207}.}
+    \label{fig:fig1_1}
+\end{figure}
+
 \section{Tổng kết Chương 1}
 \textbf{Chương~1} đã định vị ClickHouse trong hệ sinh thái OLAP, phân tách lớp nền tảng DBMS với \textbf{điểm sáng trọng tâm MergeTree} ($O(N/g)$ chỉ mục thưa, part bất biến, merge nền). \textbf{Chương~2} đi sâu giải phẫu đường ghi bất biến, chỉ mục thưa 2~tầng và hợp nhất nền của MergeTree.
 
@@ -1683,18 +1749,20 @@ Báo cáo đã chứng minh xuyên suốt luận điểm về \textbf{ClickHouse
 
 \chapter{BẢNG GIẢI THÍCH NGUỒN GỐC TỪNG HÌNH ẢNH}
 
-Toàn bộ 14~hình trong báo cáo không sử dụng công cụ AI tạo ảnh (\textit{generative image AI}) ở bất kỳ hình nào: 3 hình kết quả thực nghiệm chính thức (Hình 3.1, Hình 3.2, Hình 5.2) được vẽ tự động bằng Matplotlib (Python) từ log CSV/JSON thực đo của ClickHouse; 3 hình sơ đồ kiến trúc Chương 2 (Hình 2.1--2.3) được dựng từ mã mô tả sơ đồ vector kỹ thuật, 2 hình kiến trúc Chương 5 (Hình 5.1, 5.3) cùng biểu đồ đối chiếu (Hình 3.3) được dựng bằng mã nguồn Matplotlib vector 200 dpi từ tài liệu kỹ thuật và số đo gốc; 3 hình (Hình 2.4--2.6) là minh họa sư phạm 16 dòng giả định do nhóm tự dựng; và 2 hình (Hình 2.7--2.8) trích nguyên bản từ ClickHouse Docs theo giấy phép mở CC BY-NC-SA 4.0.
+Toàn bộ 15~hình trong báo cáo không sử dụng công cụ AI tạo ảnh (\textit{generative image AI}) ở bất kỳ hình nào: 1~ảnh kết quả dòng lệnh CLI thực tế ở Chương~1 (Hình~1.1) kết xuất trực tiếp từ đầu ra WSL2 Ubuntu~26.04.1; 3 hình kết quả thực nghiệm chính thức (Hình 3.1, Hình 3.2, Hình 5.2) được vẽ tự động bằng Matplotlib (Python) từ log CSV/JSON thực đo của ClickHouse; 3 hình sơ đồ kiến trúc Chương 2 (Hình 2.1--2.3) được dựng từ mã mô tả sơ đồ vector kỹ thuật, 2 hình kiến trúc Chương 5 (Hình 5.1, 5.3) cùng biểu đồ đối chiếu (Hình 3.3) được dựng bằng mã nguồn Matplotlib vector 200 dpi từ tài liệu kỹ thuật và số đo gốc; 3 hình (Hình 2.4--2.6) là minh họa sư phạm 16 dòng giả định do nhóm tự dựng; và 2 hình (Hình 2.7--2.8) trích nguyên bản từ ClickHouse Docs theo giấy phép mở CC BY-NC-SA 4.0.
 
 \begin{table}[!htb]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
-\caption{Nguồn gốc, công cụ tạo lập và dữ liệu đối chiếu của toàn bộ 14~hình trong báo cáo}
+\caption{Nguồn gốc, công cụ tạo lập và dữ liệu đối chiếu của toàn bộ 15~hình trong báo cáo}
 \label{tab:appendix_figures}
 \begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}p{5.55cm} >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Hình} & \textbf{Công cụ / Cách tạo ra} & \textbf{Nguồn kiến thức / Nguồn số liệu sử dụng trong hình} \\
 \midrule
+Hình 1.1 & Khung terminal vector kết xuất từ đầu ra dòng lệnh thật (Matplotlib 220~dpi, không dùng AI tạo ảnh). & Đầu ra thực tế chạy trực tiếp trên WSL2 Ubuntu~26.04.1 LTS (\texttt{laptop1}): \texttt{apt-cache policy clickhouse-server}, \texttt{service clickhouse-server status}, \texttt{ss -tln}, phiên demo \texttt{clickhouse-client 26.10.4.207} và \texttt{system.\allowbreak{}parts}. \\
+\addlinespace
 Hình 2.1, 2.2, 2.3 & Sơ đồ khối dựng bằng mã vector thuần và kết xuất thành PNG độ phân giải cao (không dùng AI tạo ảnh). & Sơ đồ lý thuyết kiến trúc, không chứa số đo thực nghiệm. Nội dung tổng hợp từ bài báo VLDB 2024~\cite{A1} và tài liệu chính thức ClickHouse~\cite{S2, S3, S4}. \\
 \addlinespace
 Hình 2.4 & Bảng minh họa cấu trúc vector dùng kiểu chữ có chân (Times) và tô màu nền theo trạng thái khớp điều kiện. & Ví dụ giả lập 16 bản ghi do nhóm tự thiết kế theo mục đích sư phạm (\texttt{CounterID} 100/200, ngày 15--18, 4~dòng/granule) để giải thích lý thuyết sắp xếp~\cite{S2, S4}. \\
