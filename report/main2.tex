@@ -659,11 +659,11 @@ Tận dụng ngay pha hợp nhất nền, ClickHouse mở rộng \texttt{MergeTr
 \begin{table}[!htb]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{1.08}
 \caption{Ánh xạ câu hỏi nghiên cứu, giả thuyết kiểm chứng và thiết kế thực nghiệm}
 \label{tab:rq_mapping}
-\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{1.35cm} >{\raggedright\arraybackslash}p{3.85cm} >{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{1.1cm}}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}p{3.65cm} >{\raggedright\arraybackslash}p{2.50cm} >{\raggedright\arraybackslash}p{2.50cm} >{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{1.05cm}}
 \toprule
 \textbf{RQ} & \textbf{Giả thuyết kiểm chứng} & \textbf{Biến độc lập} & \textbf{Đối chứng \& Hằng số} & \textbf{Chỉ số đo lường} & \textbf{Mục} \\
 \midrule
@@ -1380,7 +1380,7 @@ Thay vì dựng thêm cụm xử lý luồng rời (Flink/Spark), kiến trúc k
 \begin{enumerate}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
     \item \textbf{Tầng nạp \& Cân bằng E3 (\textit{Micro-batch 500~ms + Compact Part}):} Giữ \texttt{kafka\_\allowbreak{}max\_\allowbreak{}block\_\allowbreak{}size = 65536} nhưng đặt \texttt{stream\_\allowbreak{}flush\_\allowbreak{}interval\_\allowbreak{}ms = 500} gom $\approx 5.000$~sự kiện mỗi 0,5~s trong RAM; Streaming MV vận hành như \textit{insert trigger}~\cite{S14} rút gọn xuống $\le 1.000$~dòng trạng thái và ghi thành \textbf{Compact Part} (1~tệp \texttt{data.bin}).
-    \item \textbf{Biểu diễn trạng thái Monoid & Bẫy \texttt{UInt64}:} Dùng \texttt{SimpleAggregateFunction(sum, Int64)} (\texttt{+1} cho \texttt{checkout}, \texttt{-1} cho \texttt{refund}) và \texttt{Decimal(38, 2)} cho doanh thu; dùng \texttt{AggregateFunction(\allowbreak{}uniqHLL12, UInt64)} ($m = 4.096$, $\approx 2{,}59~\text{KiB/dòng}$, sai số $\approx 1{,}6\%$~\cite{A3, V3}) hợp nhất tuyến tính mọi part.
+    \item \textbf{Biểu diễn trạng thái Monoid \& Bẫy \texttt{UInt64}:} Dùng \texttt{SimpleAggregateFunction(sum, Int64)} (\texttt{+1} cho \texttt{checkout}, \texttt{-1} cho \texttt{refund}) và \texttt{Decimal(38, 2)} cho doanh thu; dùng \texttt{AggregateFunction(\allowbreak{}uniqHLL12, UInt64)} ($m = 4.096$, $\approx 2{,}59~\text{KiB/dòng}$, sai số $\approx 1{,}6\%$~\cite{A3, V3}) hợp nhất tuyến tính mọi part.
     \item \textbf{Tinh chỉnh E1--E2 trên bảng đích \texttt{clickstream\_\allowbreak{}1m\_\allowbreak{}state}:} Đặt \textbf{\texttt{ORDER BY (page\_\allowbreak{}id, minute)}} gom phác thảo HLL cùng trang cạnh nhau để nén 105,6${\times}$; đồng thời hạ \textbf{\texttt{index\_\allowbreak{}granularity = 256}} do mỗi dòng bảng tổng hợp nặng $\approx 2{,}64~\text{KiB}$ (2.699~B gồm 2.651~B cột HLL + 48~B cột khóa/đếm), kèm \texttt{DoubleDelta/\allowbreak{}T64+ZSTD(1)} và \texttt{TTL + 30 DAY}~\cite{S15, S16}. Để chống cộng đúp \texttt{SUM} khi gửi lặp, kiến trúc tách lớp khử trùng lô trên \texttt{ReplicatedMergeTree}~\cite{V4} và bảng \texttt{ReplacingMergeTree(\allowbreak{}ingest\_\allowbreak{}ver)} riêng cho 5\% luồng tài chính~\cite{V1, P11} (trích DDL cốt lõi bên dưới; toàn bộ mã DDL 3~tầng và bảng đối soát đặt tại \textbf{Phụ lục~\ref{app:ch5_ext}}).
 \end{enumerate}
 
@@ -1549,14 +1549,15 @@ Báo cáo đã chứng minh xuyên suốt luận điểm về \textbf{ClickHouse
     \setlength{\itemsep}{3pt}
     \setlength{\parskip}{0pt}
     \setlength{\parsep}{0pt}
-    \item \textbf{Định vị DBMS & Bản sắc MergeTree (Chương 1--3):} Tách bạch tầng nền tảng CPU/cột chung khỏi điểm sáng \textbf{MergeTree} (Data Part bất biến sắp xếp \texttt{ORDER BY}, chỉ mục thưa \texttt{primary.idx} $O(N/g)$ không ép \texttt{UNIQUE}, và hợp nhất nền liên tục). Chuỗi kiểm chứng có kiểm soát trên 30M~dòng xác nhận tiền tố \texttt{ORDER BY} quyết định hiệu quả cắt tỉa (99,95\%, $7{,}76{\times}$, $p = 0{,}00002$); trên bảng hẹp 44~B/dòng, $g = 8.192$ cân bằng tối ưu ($p \ge 0{,}121$); tăng lô nạp giảm đọc lặp merge $\Sigma r / N$ từ 4,517 về 1,000 ($p = 0{,}00014$); còn \texttt{PROJECTION} và \textit{External Spill} khắc phục giới hạn lọc ngoài khóa và tràn RAM.
-    \item \textbf{Đối chứng cân bằng với PostgreSQL~18.6 & DuckDB~2.0.1 (Chương 4):} Trên cấu hình thử nghiệm đã thiết lập, MergeTree vượt trội ở tổng hợp quét rộng và lọc cột phụ so với PostgreSQL chưa \texttt{CLUSTER} ($13{,}42{\times}\text{--}36{,}00{\times}$ nhanh hơn, gọn hơn 80,96\% đĩa), trong khi PostgreSQL B-tree thắng ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms, hòa vốn bậc $\sim 20.000$ truy vấn). Trước DuckDB~2.0.1, DuckDB nhanh hơn ở truy vấn 1~người dùng nóng RAM, còn ClickHouse gọn đĩa hơn 12,9\%--16,9\%, tăng tốc W4 bằng \texttt{PROJECTION} ngang hàng (14,39 vs 33,13~ms) và phục vụ đồng thời nhiều kết nối đọc--ghi liên tục.
+    \item \textbf{Định vị DBMS \& Bản sắc MergeTree (Chương 1--3):} Tách bạch tầng nền tảng CPU/cột chung khỏi điểm sáng \textbf{MergeTree} (Data Part bất biến sắp xếp \texttt{ORDER BY}, chỉ mục thưa \texttt{primary.idx} $O(N/g)$ không ép \texttt{UNIQUE}, và hợp nhất nền liên tục). Chuỗi kiểm chứng có kiểm soát trên 30M~dòng xác nhận tiền tố \texttt{ORDER BY} quyết định hiệu quả cắt tỉa (99,95\%, $7{,}76{\times}$, $p = 0{,}00002$); trên bảng hẹp 44~B/dòng, $g = 8.192$ cân bằng tối ưu ($p \ge 0{,}121$); tăng lô nạp giảm đọc lặp merge $\Sigma r / N$ từ 4,517 về 1,000 ($p = 0{,}00014$); còn \texttt{PROJECTION} và \textit{External Spill} khắc phục giới hạn lọc ngoài khóa và tràn RAM.
+    \item \textbf{Đối chứng cân bằng với PostgreSQL~18.6 \& DuckDB~2.0.1 (Chương 4):} Trên cấu hình thử nghiệm đã thiết lập, MergeTree vượt trội ở tổng hợp quét rộng và lọc cột phụ so với PostgreSQL chưa \texttt{CLUSTER} ($13{,}42{\times}\text{--}36{,}00{\times}$ nhanh hơn, gọn hơn 80,96\% đĩa), trong khi PostgreSQL B-tree thắng ở tra cứu điểm siêu hẹp W3 (1,16 vs 5,56~ms, hòa vốn bậc $\sim 20.000$ truy vấn). Trước DuckDB~2.0.1, DuckDB nhanh hơn ở truy vấn 1~người dùng nóng RAM, còn ClickHouse gọn đĩa hơn 12,9\%--16,9\%, tăng tốc W4 bằng \texttt{PROJECTION} ngang hàng (14,39 vs 33,13~ms) và phục vụ đồng thời nhiều kết nối đọc--ghi liên tục.
     \item \textbf{Ứng dụng nâng cao Clickstream 10k~events/s (Chương 5):} Phối hợp đúng 3~điểm sáng MergeTree (\texttt{ORDER BY (page\_\allowbreak{}id, minute)}, $g = 256$ cho cột HLL, \texttt{Compact Part} + Streaming MV 500~ms) quyết định ranh giới đạt/trượt SLO: đưa độ trễ từ 136,48~ms (sai khóa) về 5,92~ms, giữ $p_{95} = 19{,}95~\text{ms} < 50~\text{ms}$ tới $C = 16$ không cache (1.219,2~QPS) và $p_{95} \le 35{,}67~\text{ms}$ khi đang stream hoặc merge Wide Part 77,57~MiB.
-    \item \textbf{Minh bạch khoa học & Hướng mở rộng:} Mọi kết luận đều giới hạn chặt trong cấu hình 1~nút đã đo; các bước tiếp theo gồm triển khai cụm \texttt{ReplicatedMergeTree} + Kafka thật + Debezium CDC~\cite{S17, V4, P11}, đối chứng PostgreSQL \texttt{CLUSTER} định kỳ cùng Apache Druid, và kiểm chứng ngoại suy các cỡ lô nạp trung gian $B = 250\text{k}/500\text{k}$.
+    \item \textbf{Minh bạch khoa học \& Hướng mở rộng:} Mọi kết luận đều giới hạn chặt trong cấu hình 1~nút đã đo; các bước tiếp theo gồm triển khai cụm \texttt{ReplicatedMergeTree} + Kafka thật + Debezium CDC~\cite{S17, V4, P11}, đối chứng PostgreSQL \texttt{CLUSTER} định kỳ cùng Apache Druid, và kiểm chứng ngoại suy các cỡ lô nạp trung gian $B = 250\text{k}/500\text{k}$.
 \end{enumerate}
 
 \begin{thebibliography}{99}
 \small
+\sloppy
 \setstretch{1.02}
 \setlength{\parskip}{0pt}
 \setlength{\itemsep}{1.5pt}
