@@ -227,9 +227,12 @@ Mô hình toán học $T = \alpha + \beta \cdot R_{est}$ được huấn luyện
 
 ## 8. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
 
-Toàn bộ các số liệu thực nghiệm định lượng trên đây phản ánh trung thực kết quả đo đạc từ mã nguồn và dữ liệu thực tế của dự án, khẳng định đầy đủ các kết luận chuyên môn được trình bày trong Báo cáo Nghiên cứu học phần (`report/[dbms] final 5.docx`).
+Toàn bộ các số liệu thực nghiệm định lượng trên đây phản ánh trung thực kết quả đo đạc từ mã nguồn và dữ liệu thực tế của dự án, khẳng định đầy đủ các kết luận chuyên môn được trình bày trong [Báo cáo Nghiên cứu PDF](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) và [Bản xem trước HTML](file:///D:/demo/clickhouse-mergetree-study/report/preview.html).
 
 Tham khảo thêm:
 - [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
 - [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
 - [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
+- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)
+- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](file:///D:/demo/clickhouse-mergetree-study/docs/START_HERE_VI.md)

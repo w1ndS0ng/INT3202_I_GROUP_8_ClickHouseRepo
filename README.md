@@ -9,7 +9,7 @@
 > - **Nguyễn Thị Ngọc Hà** — Mã sinh viên: `24020115` — Phân công: Sorting Key & Cắt tỉa Granule (E1), Mô hình Chi phí Hồi quy Tuyến tính OLS, Đối chứng Đa Hệ quản trị PostgreSQL 18.6 & DuckDB 2.0.1 (Chương 3–4), Tổng hợp Báo cáo  
 > **Báo cáo nghiên cứu khoa học hoàn chỉnh**: Phiên bản chính thức `[dbms] final 5` (54 trang LaTeX, 38 bảng số liệu, 14 biểu đồ chuẩn khoa học)  
 > **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
-> **Tài liệu báo cáo**: [Bản xem trước trực quan (HTML)](report/preview.html) | [Mã nguồn LaTeX (main2.tex)](report/main2.tex) | [Báo cáo PDF](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf)
+> **Tài liệu báo cáo**: [Bản xem trước trực quan (HTML)](report/preview.html) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf)
 
 ---
 
@@ -197,7 +197,7 @@ clickhouse-mergetree-study/
 │   ├── VALIDATION.md
 │   └── figures/                # Biểu đồ kỹ thuật chất lượng cao (450 DPI)
 ├── manifests/                  # Khóa mã băm SHA-256, schema-audit, profile phân bố
-├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex/main2.tex, HTML preview, figures
+├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, HTML preview, figures, uet_logo.png
 ├── results/                    # Dữ liệu đo đạc thực nghiệm thô từ 3 máy trạm
 ├── artifacts/                  # Hồ sơ thực nghiệm chính thức và các thí nghiệm mở rộng
 │   ├── ha/laptop1/main01/      # Kết quả E1 chính thức

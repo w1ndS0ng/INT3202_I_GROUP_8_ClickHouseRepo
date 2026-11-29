@@ -64,7 +64,7 @@ python3 scripts/study.py status
 Trước khi tiến hành đo đạc với tập dữ liệu lớn, kiểm tra tính toàn vẹn của logic chương trình:
 
 ```bash
-# 1. Chạy bộ Unit Tests lõi (5/5 tests)
+# 1. Chạy bộ Unit Tests toàn diện (12/12 tests: 5 test lõi + 7 test đối chứng PostgreSQL)
 python3 -m unittest discover -s tests -v
 
 # 2. Chạy Smoke Test tích hợp trên dữ liệu giả lập (30.000 dòng)
@@ -144,9 +144,11 @@ python3 scripts/exp_ch5_compact_wide_and_final.py
 
 1. **Xem Báo cáo Trực quan (HTML Preview)**:
    Mở tệp [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 14 hình ảnh biểu đồ.
-2. **Xem Báo cáo Word Hoàn chỉnh**:
-   Mở tệp [report/[dbms] final 5.docx](file:///D:/demo/clickhouse-mergetree-study/report/[dbms]%20final%205.docx) (phiên bản bảo vệ chính thức).
-3. **Thực hành Kịch bản Demo Trực tiếp**:
+2. **Xem Báo cáo Khoa học Chính thức (PDF)**:
+   Mở tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) (phiên bản bảo vệ chính thức 54 trang chuẩn UET).
+3. **Mã nguồn LaTeX Báo cáo**:
+   Mở tệp [report/main.tex](file:///D:/demo/clickhouse-mergetree-study/report/main.tex) để biên dịch bằng XeLaTeX hoặc nén đưa lên Overleaf.
+4. **Thực hành Kịch bản Demo Trực tiếp**:
    Thực hiện theo từng màn của [Tài liệu Bổ sung: Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md).
 
 ---

@@ -32,8 +32,15 @@ python3 -m unittest discover -s tests -v
 | `test_samples_nested_and_cover_every_shard` | `mtstudy.dataset` | Kiểm tra tính lồng nhau tuyệt đối ($1M \subset 3M \subset 10M$) và đảm bảo cả 30 shard đều đóng góp số dòng chính xác theo modulo 30. | **PASSED** (OK) |
 | `test_schema_and_identifiers` | `mtstudy.common` | Kiểm tra cấu trúc schema 12 cột, kiểu dữ liệu C struct tương ứng và độ rộng dòng vật lý đúng chuẩn 44 byte/dòng. | **PASSED** (OK) |
 | `test_unidentifiable_and_no_negative_time` | `mtstudy.model` | Kiểm tra khả năng phát hiện trường hợp số dòng quét không biến thiên và bảo đảm mô hình không bao giờ sinh thời gian âm ($T \ge 0$). | **PASSED** (OK) |
+| `test_base_protocol_is_pinned` | `mtstudy.comparison` | Kiểm tra cấu hình protocol đối chứng so sánh được ghim cố định không bị sửa đổi ngoài ý muốn. | **PASSED** (OK) |
+| `test_binary_conversion_preserves_signed_fields_and_epoch` | `mtstudy.comparison` | Kiểm tra chuyển đổi dữ liệu nhị phân bảo toàn trường số có dấu và dấu thời gian epoch UTC. | **PASSED** (OK) |
+| `test_conversion_and_fingerprint_handle_duplicates_and_chunk_boundaries` | `mtstudy.comparison` | Kiểm tra thuật toán tính fingerprint và chuyển đổi xử lý chính xác dữ liệu trùng và ranh giới chunk. | **PASSED** (OK) |
+| `test_multifile_copy_preserves_order_and_all_rows` | `mtstudy.comparison` | Kiểm tra quy trình COPY đa tệp vào PostgreSQL bảo toàn 100% số lượng dòng và thứ tự bản ghi. | **PASSED** (OK) |
+| `test_plan_metrics_do_not_double_count_buffers_or_parallel_loops` | `mtstudy.comparison` | Kiểm tra bộ phân tích kế hoạch EXPLAIN không tính trùng lặp shared buffers hoặc vòng lặp song song. | **PASSED** (OK) |
+| `test_queries_and_schema_keep_cross_database_semantics` | `mtstudy.comparison` | Kiểm tra tính tương đương ngữ nghĩa 100% của 5 truy vấn W0–W4 và schema giữa ClickHouse và PostgreSQL. | **PASSED** (OK) |
+| `test_schedule_preserves_all_replicates_without_replacing_outliers` | `mtstudy.comparison` | Kiểm tra lịch trình thực thi giữ nguyên vẹn toàn bộ các lượt lặp đo lường khách quan. | **PASSED** (OK) |
 
-*Tổng kết*: **5/5 tests hoàn thành thành công trong 0.037s**. Không phát sinh bất kỳ lỗi cú pháp hoặc ngoại lệ nào.
+*Tổng kết*: **12/12 tests hoàn thành thành công trong 0.040s**. Không phát sinh bất kỳ lỗi cú pháp hoặc ngoại lệ nào.
 
 ---
 
@@ -97,7 +104,8 @@ Nghiệm thu toàn bộ hồ sơ đo đạc chính thức (`main01`) được th
 
 ## 7. NGHIỆM THU BỘ TÀI LIỆU VÀ BÁO CÁO HỌC PHẦN
 
-- **Báo cáo hoàn chỉnh**: Tệp [report/[dbms] final 5.docx](file:///D:/demo/clickhouse-mergetree-study/report/[dbms]%20final%205.docx) đã hoàn thiện đầy đủ 5 chương, 38 bảng số liệu, 14 biểu đồ và danh mục tài liệu tham khảo chuẩn mực.
+- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương, 38 bảng số liệu, 14 biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
+- **Mã nguồn LaTeX**: Tệp [report/main.tex](file:///D:/demo/clickhouse-mergetree-study/report/main.tex) biên dịch hoàn hảo với XeLaTeX và pdfLaTeX.
 - **Bản xem trước HTML**: Tệp [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html) hiển thị hoàn hảo giao diện học thuật.
 - **Bộ 4 tài liệu bổ sung**:
   1. [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
