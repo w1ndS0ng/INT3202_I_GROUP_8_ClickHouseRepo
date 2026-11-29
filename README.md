@@ -34,6 +34,14 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
   └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Các nội dung thực nghiệm trọng tâm
+- **E1 (`3.3`):** Thứ tự khóa sắp xếp (`ORDER BY`) và khả năng cắt tỉa của chỉ mục chính thưa (*sparse primary index*).
+- **E2 (`3.4`):** Độ mịn chỉ mục (`index_granularity`) và đánh đổi giữa lượng dữ liệu đọc, độ trễ và kích thước chỉ mục/marks.
+- **E3 (`3.5`):** Kích thước lô `Batch INSERT`, tốc độ nạp và áp lực hợp nhất nền (*background merges*).
+- **Mô hình ước lượng & mở rộng (`3.6`):** Đánh giá sai số dự đoán thời gian thực thi theo quy mô dữ liệu, đối chiếu hồi cứu và kiểm chứng Skipping Index, Projection, External Spill (`3.6.6`).
+- **Đối chiếu đa hệ quản trị (`Chương 4`):** So sánh trực diện MergeTree với PostgreSQL Heap kết hợp chỉ mục BRIN/B-tree (`4.1–4.5`) và hệ cột nhúng DuckDB `2.0.1` (`4.6`) trên cùng tập dữ liệu 30M dòng.
+- **Case Study nâng cao (`Chương 5`):** Kiến trúc luồng clickstream 3 tầng (`Kafka Engine → Streaming MV → AggregatingMergeTree`), kiểm chứng hợp nhất `Compact → Wide Part` song song 16 luồng đọc và `ReplacingMergeTree FINAL`.
+
 ### Bảng tổng hợp các phát hiện định lượng cốt lõi
 
 | Thực nghiệm | Vấn đề khoa học nghiên cứu | Phát hiện định lượng cốt lõi | Ý nghĩa thực tiễn kỹ thuật |
@@ -47,11 +55,16 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 
 ---
 
-## 📂 MỤC LỤC KẾT QUẢ VÀ TÀI LIỆU CHI TIẾT
+## 📂 PHÂN CÔNG VÀ MỤC LỤC CHI TIẾT THEO CHƯƠNG
 
-Toàn bộ tài liệu, biểu đồ khoa học và bằng chứng thực nghiệm đã được kiểm toán và phân bổ chi tiết:
+### 1. Phân công chuyên môn
+| Thành viên | Phạm vi phụ trách | Mục lục chi tiết |
+|---|---|---|
+| **Hà** | Cơ sở lý thuyết `2.1–2.2`; Thực nghiệm **E1** (`3.1`, `3.3`); Mô hình SELECT & mở rộng (`3.6`); DuckDB (`4.6`); Chương 5 | [`chapter-3/3.3.3`](chapter-3/3.3.3/), [`chapter-3/3.6.6`](chapter-3/3.6.6/), [`chapter-4/4.6`](chapter-4/4.6/), [`chapter-5/`](chapter-5/README.md) |
+| **Tuấn** | Dataset chung & cơ sở lý thuyết `2.3–2.4`; Thiết lập chung & **E2** (`3.2`, `3.4`); Đối chiếu PG (`4.2`, `4.3.1–4.3.2`, `4.5`) | [`chapter-2/`](chapter-2/README.md), [`chapter-3/3.4.3`](chapter-3/3.4.3/), [`chapter-4/`](chapter-4/README.md) |
+| **Tài** | Cơ sở lý thuyết `2.5–2.6`; Thực nghiệm **E3** (`3.5`); Mô hình nạp (`3.6`); Dung lượng & chi phí PG (`4.1`, `4.3.3–4.3.4`, `4.4`) | [`chapter-3/3.5.3`](chapter-3/3.5.3/), [`chapter-4/4.3.3`](chapter-4/4.3.3/), [`chapter-4/4.3.4`](chapter-4/4.3.4/) |
 
-### 1. Phân mục theo Chương báo cáo
+### 2. Mục lục các chương báo cáo
 - [Mục lục Chương 2: Cơ sở Lý thuyết Kiến trúc MergeTree](chapter-2/README.md)
   - [Mục 2.3: Phân tích Cấu trúc Granule và Đánh giá Bộ nhớ](chapter-2/2.3/README.md)
   - [Mục 2.4: Khảo sát Mô hình Đánh đổi Độ trễ và Kích thước Marks](chapter-2/2.4/README.md)
@@ -61,14 +74,19 @@ Toàn bộ tài liệu, biểu đồ khoa học và bằng chứng thực nghi�
   - [Mục 3.3: Kết quả Thực nghiệm E1 — Khóa Sắp xếp và Cắt tỉa Granule](chapter-3/3.3.3/README.md)
   - [Mục 3.4: Kết quả Thực nghiệm E2 — Đánh đổi Độ mịn Granularity](chapter-3/3.4.3/README.md)
   - [Mục 3.5: Kết quả Thực nghiệm E3 — Kích thước Lô nạp và Background Merges](chapter-3/3.5.3/README.md)
-  - [Mục 3.6: Mô hình Hồi quy Tuyến tính Dự báo Độ trễ OLS](chapter-3/3.6.3/README.md)
+  - [Mục 3.6: Mô hình Hồi quy Tuyến tính Dự báo Độ trễ OLS & Thí nghiệm Mở rộng](chapter-3/3.6.3/README.md)
 - [Mục lục Chương 4: Đánh giá Đối chứng Đa Hệ quản trị Cơ sở Dữ liệu](chapter-4/README.md)
   - [Mục 4.1: Thiết lập Hệ thống Đối chứng ClickHouse vs PostgreSQL](chapter-4/4.1/README.md)
   - [Mục 4.2: Phân tích Kế hoạch Thực thi EXPLAIN và Quét Chỉ mục](chapter-4/4.3.2/README.md)
   - [Mục 4.3: So sánh Định lượng Độ trễ, Dung lượng và Tài nguyên](chapter-4/4.3.3/README.md)
   - [Mục 4.4: Tổng hợp Đánh đổi Kiến trúc và Khuyến nghị](chapter-4/4.4/README.md)
+  - [Mục 4.6: Đối chứng Trực diện DuckDB 2.0.1 vs ClickHouse MergeTree](chapter-4/4.6/)
+- [Mục lục Chương 5: Case Study — Xử lý Clickstream Thời gian thực](chapter-5/README.md)
+  - [Mục 5.2: Thiết kế Kiến trúc Luồng 3 Tầng](chapter-5/5.2/)
+  - [Mục 5.3: Kiểm chứng PoC Compact → Wide Merge & ReplacingMergeTree FINAL](chapter-5/5.3/)
+  - [Mục 5.4: Kiến trúc Lai PostgreSQL–ClickHouse](chapter-5/5.4/)
 
-### 2. Hệ thống Tài liệu Bổ sung Chuẩn mực
+### 3. Hệ thống Tài liệu Bổ sung Chuẩn mực
 - [Tài liệu Bổ sung Mã nguồn](docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
 - [Tài liệu Bổ sung Dữ liệu](docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
 - [Tài liệu Bổ sung Kịch bản Demo](docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
@@ -102,8 +120,11 @@ python3 scripts/study.py status
 
 ### 2. Kiểm thử Tự động và Thẩm định Dữ liệu
 ```bash
-# Chạy bộ Unit Tests lõi (5/5 tests hoàn thành thành công)
+# Chạy bộ Unit Tests lõi (12/12 tests hoàn thành thành công)
 python3 -m unittest discover -s tests -v
+
+# Kiểm tra cú pháp toàn bộ modules và scripts
+python3 -m compileall -q src scripts chapter-2 chapter-3 chapter-4 chapter-5
 
 # Tải và chuyển đổi 30 shard Parquet sang RowBinary 44 byte/dòng có kiểm định SHA-256
 python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
@@ -164,7 +185,8 @@ clickhouse-mergetree-study/
 ├── data/                       # Dữ liệu 30 shard và các tập mẫu 1M, 3M, 10M
 ├── chapter-2/                  # Mã kiểm chứng và kết quả đo lý thuyết cơ chế MergeTree
 ├── chapter-3/                  # Dữ liệu thực nghiệm chính E1, E2, E3 và mô hình OLS
-├── chapter-4/                  # Dữ liệu đối chứng đa hệ quản trị ClickHouse vs PostgreSQL
+├── chapter-4/                  # Dữ liệu đối chứng đa hệ quản trị ClickHouse vs PostgreSQL vs DuckDB
+├── chapter-5/                  # Triển khai giải pháp thực tiễn: Clickstream thời gian thực và PoC
 ├── docs/                       # Toàn bộ hệ thống tài liệu bổ sung và hướng dẫn kỹ thuật
 │   ├── TAI_LIEU_BO_SUNG_MA_NGUON.md
 │   ├── TAI_LIEU_BO_SUNG_DU_LIEU.md

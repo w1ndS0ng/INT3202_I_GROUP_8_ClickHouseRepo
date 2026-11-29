@@ -19,7 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from mtstudy.common import Client, distribution, quote, read, save, utc
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "duckdb_vs_clickhouse.json"
+OUT_PATH = ROOT / "chapter-4" / "4.6" / "results" / "duckdb_vs_clickhouse_ver1.json"
+ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "duckdb_vs_clickhouse.json"
 TMP_DIR = Path("/tmp/duckdb_ch_exp")
 
 
@@ -98,7 +99,10 @@ def ch_sql(table, p):
 
 def main():
     protocol = read(ROOT / "configs" / "protocol.json")
-    expected_ans = read(ROOT / "results" / "ha" / "laptop1" / "main01" / "checks" / "keys_30m_answers.json")
+    ans_p = ROOT / "chapter-3" / "3.3.1" / "results" / "checks" / "keys_30m_answers_ver1.json"
+    if not ans_p.exists():
+        ans_p = ROOT / "results" / "ha" / "laptop1" / "main01" / "checks" / "keys_30m_answers.json"
+    expected_ans = read(ans_p)
     default_xml = Path("~/.config/mergetree-study/client.xml").expanduser()
     cfg = str(default_xml) if ("CH_CONFIG" not in os.environ and default_xml.exists()) else None
     client = Client(protocol["settings"], xml=cfg)
@@ -238,6 +242,11 @@ def main():
             "mann_whitney_u": mwu,
         }
         save(OUT_PATH, out)
+        try:
+            ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            save(ALT_OUT_PATH, out)
+        except Exception:
+            pass
         print(f"Saved {OUT_PATH}", flush=True)
         print("Storage MiB:", {k: round(v / 2**20, 3) for k, v in out["storage_bytes"].items()})
         print("Build s:", out["duck_build_s"])

@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from mtstudy.common import Client, quote, read, save, utc
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "ch5_compact_wide_final.json"
+OUT_PATH = ROOT / "chapter-5" / "5.3" / "results" / "ch5_compact_wide_final_ver1.json"
+ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "ch5_compact_wide_final.json"
 DB = "mtr_ch5_ext"
 
 
@@ -262,6 +263,11 @@ def main():
         client.execute(f"DROP DATABASE IF EXISTS {DB}")
 
     save(OUT_PATH, out)
+    try:
+        ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        save(ALT_OUT_PATH, out)
+    except Exception:
+        pass
     print(f"Saved {OUT_PATH}", flush=True)
     print("  Compact->Wide part_log:", out["compact_to_wide_stream"]["part_log_summary"])
     print("  16-reader reads:", out["compact_to_wide_stream"]["total_reads"],

@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from mtstudy.common import Client, distribution, quote, read, save, utc
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "mergetree_features.json"
+OUT_PATH = ROOT / "chapter-3" / "3.6.6" / "results" / "mergetree_features_ver1.json"
+ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "mergetree_features.json"
 SRC_30M = "mtr_ha_laptop1_main01.keys_30m_k1"
 SRC_10M = "mtr_ha_laptop1_main01.keys_10m_k1"
 DB = "mtr_addon_exp"
@@ -218,6 +219,11 @@ def main():
         client.execute(f"DROP DATABASE IF EXISTS {DB}")
 
     save(OUT_PATH, results)
+    try:
+        ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        save(ALT_OUT_PATH, results)
+    except Exception:
+        pass
     print(f"Saved {OUT_PATH}", flush=True)
     for row in results["w4_variants"]:
         print(f"  {row['label']:18s} | rows={int(row['read_rows_median']):>10,d} | client_med={row['client_ms']['median']:.2f}ms | server_med={row['server_ms']['median']:.1f}ms")
