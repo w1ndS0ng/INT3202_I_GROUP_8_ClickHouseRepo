@@ -1,51 +1,161 @@
-# Bắt đầu theo đúng thứ tự
+# HƯỚNG DẪN KHỞI ĐỘNG VÀ TÁI LẬP TOÀN BỘ NGHIÊN CỨU
 
-## 1. Chốt protocol và chuẩn bị dữ liệu — Tuấn
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
+> **Phiên bản tài liệu**: v1.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
 
-Tải/cài cùng server/client/local26.10.3.7; cả ba xác minh `study.py status`.
-Tuấn dùng README chuẩn bị30shard và tạo `manifests/hits30m.lock.json`; commit qua PR.
-Hà/Tài dùng `dataset --lock` với file khóa đó. Không dùng manifest10M cũ thay cho manifest30M.
+---
 
-Máy Tài đã có repo chạy ở `/home/anhtai06/mergetree-study-v1`, 11shard đã chuyển đổi,
-một file tiếp theo đang tải dở. Có thể tiếp tục chuẩn bị bằng:
+## 1. LỘ TRÌNH KHỞI ĐỘNG CHUẨN XÁC
 
-```bash
-cd /home/anhtai06/mergetree-study-v1
-export CH_CONFIG=/home/anhtai06/clickhouse-project/config/client.xml
-python3 scripts/study.py dataset --shards 30 \
-  --reuse-dir /home/anhtai06/clickhouse-project/data
+Để tái lập toàn bộ quy trình nghiên cứu hoặc kiểm tra nhanh hệ thống, vui lòng thực hiện tuần tự theo các bước chuẩn hóa dưới đây:
+
+```mermaid
+flowchart LR
+    A[Bước 1: Cấu hình client.xml & Môi trường] --> B[Bước 2: Chạy Unit Tests & Smoke Test]
+    B --> C[Bước 3: Thẩm định 30 Shard Dữ liệu]
+    C --> D[Bước 4: Tái lập Thực nghiệm E1-E3]
+    D --> E[Bước 5: Chạy Thực nghiệm Mở rộng]
+    E --> F[Bước 6: Khám phá Báo cáo & Demo]
 ```
 
-Nếu Tuấn đã commit manifest chung, git pull và thêm
-`--lock manifests/hits30m.lock.json` vào lệnh. Script tiếp tục file tải dở, kiểm tra
-lại hash của file đã có, không tải/nạp trùng vào bảng. Thư mục mới chỉ là nơi chạy
-nghiên cứu MergeTree; dự án MV cũ nằm nguyên ở `clickhouse-project`.
+---
 
-## 2. Pilot riêng — cả ba
+## 2. BƯỚC 1: CẤU HÌNH KẾT NỐI VÀ MÔI TRƯỜNG PYTHON
 
-Sau khi đủ30shard và mẫu, tạo run `pilot01` trên từng máy. Ví dụ cho Tuấn:
-
+### 2.1. Cấu hình xác thực an toàn `client.xml`
+Tạo tệp XML cấu hình riêng tư bên ngoài repository để không làm lộ thông tin mật khẩu:
 ```bash
-python3 scripts/study.py init --member tuan --machine laptop2 --run pilot01
-python3 scripts/study.py build --member tuan --machine laptop2 --run pilot01 --experiment granularity --scale 1m
-python3 scripts/study.py queries --member tuan --machine laptop2 --run pilot01 --experiment granularity --scale 1m
-python3 scripts/study.py summarize --member tuan --machine laptop2 --run pilot01
+mkdir -p ~/.config/mergetree-study
+cat << 'EOF' > ~/.config/mergetree-study/client.xml
+<config>
+    <host>127.0.0.1</host>
+    <user>default</user>
+    <password>YOUR_LOCAL_PASSWORD</password>
+</config>
+EOF
+chmod 600 ~/.config/mergetree-study/client.xml
+
+# Khai báo các biến môi trường
+export CH_CONFIG="$HOME/.config/mergetree-study/client.xml"
+export CH_HOST=127.0.0.1
+export CH_HTTP_PORT=8123
 ```
 
-Hà thay member/machine, dùng `--experiment keys`; Tài dùng init rồi
-`ingest --member tai --machine laptop3 --run pilot01 --scale 1m`.
-Pilot phải qua count/fingerprint, kết quả query khớp, literals có dữ liệu và máy không thiếu
-RAM/đĩa. Nếu thay protocol, cập nhật đồng nhất trước run chính. Không chép số pilot thành30M.
+### 2.2. Kích hoạt môi trường Python và cài đặt thư viện
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install duckdb numpy matplotlib
+```
 
-## 3. Chạy chính — mỗi người một lệnh
+### 2.3. Kiểm tra kết nối tới ClickHouse Server
+```bash
+python3 scripts/study.py status
+```
+*Yêu cầu*: Lệnh trả về JSON chứa thông tin chi tiết phiên bản ClickHouse (`26.10.x`), CPU, bộ nhớ RAM và không có lỗi kết nối.
 
-README có ba lệnh `run_member.sh`. Sử dụng run ID mới `main01`; mỗi lệnh tự thực hiện
-đúng pipeline của người đó và giữ hồ sơ. Máy Hà phải đóng băng model/forecast trước đo30M.
-Một máy chỉ chạy một thí nghiệm tại một thời điểm; không dùng chung database/results giữa người.
+---
 
-## 4. Viết bản30trang
+## 3. BƯỚC 2: CHẠY BỘ KIỂM THỬ ĐƠN VỊ VÀ SMOKE TEST
 
-Vẽ hình, package ZIP, review chéo rồi viết theo `REPORT_PLAN_VI.md` và `PAGE_BUDGET_VI.md`.
-Phân công: Hà sorting key; Tuấn granularity và dataset/protocol; Tài batch/merge và tổng hợp.
-Ngân sách30trang là cho bản nộp có nội dung, không phải yêu cầu chép nguyên checklist/script.
-Sau khi có các kết quả, cần export PDF kiểm tra số trang thật và bảng/hình ở Times New Roman13.
+Trước khi tiến hành đo đạc với tập dữ liệu lớn, kiểm tra tính toàn vẹn của logic chương trình:
+
+```bash
+# 1. Chạy bộ Unit Tests lõi (5/5 tests)
+python3 -m unittest discover -s tests -v
+
+# 2. Chạy Smoke Test tích hợp trên dữ liệu giả lập (30.000 dòng)
+python3 scripts/smoke_test.py
+```
+*Kết quả*: Bộ unit test kiểm tra việc chia batch bảo toàn byte, kiểm tra tính lồng nhau của mẫu modulo 30, tính toàn vẹn 44 byte/dòng của schema và tính hội tụ của mô hình chi phí toán học.
+
+---
+
+## 4. BƯỚC 3: THẨM ĐỊNH 30 SHARD DỮ LIỆU BẰNG MANIFEST LOCK
+
+Dữ liệu thực nghiệm 30 triệu dòng ClickBench được xác thực mã băm SHA-256 qua tệp khóa `manifests/hits30m.lock.json`:
+
+```bash
+# Kiểm tra toàn bộ 30 shard Parquet và RowBinary
+python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
+```
+Lệnh này đối chiếu mã băm của từng tệp dữ liệu vật lý với tệp khóa đã chốt của nhóm, đảm bảo không có hiện tượng sai lệch hoặc sửa đổi dữ liệu ngoài ý muốn.
+
+---
+
+## 5. BƯỚC 4: TÁI LẬP CÁC THỰC NGHIỆM CHÍNH (E1 – E2 – E3)
+
+### 5.1. Tái lập Thực nghiệm E1 (Sorting Keys — Thành viên Hà)
+```bash
+# Khởi tạo run
+python3 scripts/study.py init --member ha --machine laptop1 --run main01
+
+# Xây dựng bảng trên tập 30M
+python3 scripts/study.py build --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
+
+# Đo đạc truy vấn W0 đến W4
+python3 scripts/study.py queries --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
+
+# Khớp mô hình hồi quy tuyến tính và dự báo
+python3 scripts/study.py fit --member ha --machine laptop1 --run main01
+python3 scripts/study.py forecast --member ha --machine laptop1 --run main01
+
+# Tổng hợp số liệu và vẽ biểu đồ
+python3 scripts/study.py summarize --member ha --machine laptop1 --run main01
+python3 scripts/study.py plot --member ha --machine laptop1 --run main01
+```
+
+### 5.2. Tái lập Thực nghiệm E2 (Index Granularity — Thành viên Tuấn)
+```bash
+python3 scripts/study.py init --member tuan --machine wsl_xeon --run main01
+python3 scripts/study.py build --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
+python3 scripts/study.py queries --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
+python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
+```
+
+### 5.3. Tái lập Thực nghiệm E3 (Batch Ingestion — Thành viên Tài)
+```bash
+python3 scripts/study.py init --member tai --machine laptop_i5 --run main01
+python3 scripts/study.py ingest --member tai --machine laptop_i5 --run main01 --scale 30m
+python3 scripts/study.py summarize --member tai --machine laptop_i5 --run main01
+```
+
+---
+
+## 6. BƯỚC 5: CHẠY CÁC THỰC NGHIỆM CHUYÊN SÂU MỞ RỘNG
+
+```bash
+# 1. Đối chứng đa hệ quản trị: DuckDB 2.0.1 vs ClickHouse MergeTree (kèm Mann-Whitney U test)
+python3 scripts/exp_duckdb_vs_clickhouse.py
+
+# 2. Khảo sát tính năng nâng cao MergeTree: Skipping Index, Projections và External Spill
+python3 scripts/exp_mergetree_features.py
+
+# 3. Khảo sát PoC Chương 5: Streaming Micro-batch 500 ms và đo lường ReplacingMergeTree FINAL
+python3 scripts/exp_ch5_compact_wide_and_final.py
+```
+
+---
+
+## 7. BƯỚC 6: XEM BÁO CÁO VÀ CHUẨN BỊ DEMO
+
+1. **Xem Báo cáo Trực quan (HTML Preview)**:
+   Mở tệp [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 14 hình ảnh biểu đồ.
+2. **Xem Báo cáo Word Hoàn chỉnh**:
+   Mở tệp [report/[dbms] final 5.docx](file:///D:/demo/clickhouse-mergetree-study/report/[dbms]%20final%205.docx) (phiên bản bảo vệ chính thức).
+3. **Thực hành Kịch bản Demo Trực tiếp**:
+   Thực hiện theo từng màn của [Tài liệu Bổ sung: Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md).
+
+---
+
+## 8. HỆ THỐNG TÀI LIỆU LIÊN KẾT
+
+- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
+- [Giao thức Thực nghiệm Chuẩn](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)

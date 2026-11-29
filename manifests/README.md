@@ -1,7 +1,42 @@
-# Manifest chung
+# QUẢN LÝ MANIFEST VÀ KHÓA TOÀN VẸN DỮ LIỆU (DATA MANIFESTS)
 
-Tuấn chuẩn bị 30 shard đầu tiên bằng `dataset --publish-lock manifests/hits30m.lock.json`.
-Commit file khóa này qua PR trước khi Hà/Tài chạy chính thức. Hai người dùng
-`dataset --lock manifests/hits30m.lock.json` để đối chiếu SHA-256 của Parquet và
-RowBinary; không tự tạo snapshot khác. Danh sách 10 shard cũ đã có hash ghim trong code.
-20 shard bổ sung chỉ được khóa sau khi tải/kiểm tra; repo không bịa checksum.
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Kiến trúc Lưu trữ MergeTree trong ClickHouse  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)
+
+---
+
+## 1. MỤC TIÊU VÀ Ý NGHĨA
+
+Thư mục `manifests/` chứa các tệp kê khai siêu dữ liệu (metadata), mã băm kiểm tra tính toàn vẹn (SHA-256) và kết quả kiểm định phân bố thống kê của tập dữ liệu 30 triệu dòng ClickBench hits. Cơ chế này đảm bảo tính tái lập khoa học 100% giữa ba máy tính của ba thành viên và ngăn ngừa hiện tượng sai lệch dữ liệu.
+
+---
+
+## 2. DANH MỤC CÁC TỆP MANIFEST CHUẨN HÓA
+
+### 2.1. `hits30m.lock.json`
+- **Vai trò**: Tệp khóa toàn vẹn (Integrity Lock Manifest).
+- **Nội dung**: Bảng ánh xạ mã băm SHA-256 của toàn bộ 30 tệp Parquet gốc tải về từ S3 và 30 tệp RowBinary tương ứng (44 byte/dòng).
+- **Cơ chế xác thực**:
+  ```bash
+  python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
+  ```
+  Script tự động đối chiếu mã băm từng tệp trên đĩa với tệp khóa. Nếu phát hiện bất kỳ sự sai khác nào, quy trình nạp sẽ bị dừng ngay lập tức.
+
+### 2.2. `hits30m.profile.json`
+- **Vai trò**: Hồ sơ phân bố giá trị thống kê của tập 30M.
+- **Nội dung**:
+  - Phân bố chuỗi thời gian: Thống kê số lượng dòng theo từng ngày trong tháng 7/2013.
+  - Phân bố tần suất `CounterID`: Xác định các website có mật độ truy cập cao (heavy-tailed) làm căn cứ lựa chọn tham số lọc cho các truy vấn $W1$ (`CounterID = 3258`).
+  - Phân bố khu vực `RegionID`: Xác định mã vùng phổ biến làm biến kiểm soát tiêu cực $W4$ (`RegionID = 225`).
+
+### 2.3. `hits30m.sampling-audit.json`
+- **Vai trò**: Biên bản kiểm định tính toàn vẹn của phương pháp lấy mẫu hệ thống (Systematic Sampling Modulo 30).
+- **Nội dung**: Kiểm tra và xác nhận tính lồng nhau nghiêm ngặt ($1M \subset 3M \subset 10M \subset 30M$), chứng minh không có bản ghi nào bị trùng lặp hoặc mất mát trên cả 30 shard.
+
+### 2.4. `hits30m.schema-audit.json`
+- **Vai trò**: Báo cáo thẩm định schema và kiểu dữ liệu.
+- **Nội dung**: Xác nhận độ rộng vật lý của 12 cột số/ngày/giờ đạt đúng chuẩn 44 byte/hàng trong định dạng RowBinary, loại trừ hoàn toàn chi phí overhead của kiểu chuỗi (String) hoặc mảng mặt nạ Nullable.
+
+### 2.5. `hits30m.sources.json`
+- **Vai trò**: Danh mục nguồn gốc tải dữ liệu trực tiếp từ kho lưu trữ chính thức của ClickHouse (AWS Athena partitioned datasets).

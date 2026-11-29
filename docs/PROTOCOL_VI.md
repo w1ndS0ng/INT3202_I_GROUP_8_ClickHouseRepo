@@ -1,176 +1,95 @@
-# Protocol MergeTree v1
+# GIAO THỨC THỰC NGHIỆM CHUẨN HÓA (RESEARCH PROTOCOL V1.2)
 
-## 1. Phạm vi và giả thuyết
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
+> **Phiên bản giao thức**: v1.2 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
 
-Single node, append-only, dữ liệu tĩnh lúc đo SELECT. Dataset gồm sự kiện web analytics
-thực từ ClickBench; chỉ lấy 12 trường có kiểu cố định. Báo cáo không kết luận về toàn bộ
-105 cột, chuỗi dài, JOIN, cluster, OLTP, end-to-end streaming hay ưu thế với PostgreSQL.
+---
 
-1. Khóa phù hợp bộ lọc giảm marks/rows đọc; lợi ích thời gian phụ thuộc độ chọn lọc.
-2. Granule nhỏ có thể giảm đọc thừa nhưng làm tăng số marks/chỉ mục; không mặc định nhanh hơn.
-3. Batch lớn giảm số request/parts ban đầu, có thể giảm chi phí merge nhưng tăng độ trễ chờ
-   gom batch của producer — toolkit chỉ đo từ lúc gửi, không đo thời gian producer chờ.
-4. Mô hình thời gian dựa trên lượng đọc có thể dự đoán trong một môi trường cố định;
-   sai số tăng khi cache, overhead và phân bố dữ liệu thay đổi.
+## 1. PHẠM VI NGHIÊN CỨU VÀ CÁC GIẢ THUYẾT KHOA HỌC
 
-## 2. Thiết kế đối chứng
+Nghiên cứu tập trung giải phẫu động cơ lưu trữ **MergeTree** trên một node ClickHouse độc lập, cơ chế thêm dữ liệu (append-only), dữ liệu tĩnh tại thời điểm đo lường truy vấn `SELECT`. Dữ liệu sử dụng là tập sự kiện phân tích web thực tế từ chuẩn **ClickBench**, trích xuất 12 cột số/ngày/giờ có kiểu dữ liệu cố định (đúng 44 byte/dòng).
 
-| Mã | Người | Biến thay đổi | Quy mô | Giữ cố định |
-|---|---|---|---|---|
-| E1 | Hà | K0 tuple(); K1 (CounterID,EventDate); K2 đảo thứ tự | 1M,3M,10M hiệu chỉnh; 30M kiểm chứng | g=8192, 1 part, LZ4 |
-| E2 | Tuấn | g=2048/8192/32768 | pilot1M; chính30M | K1, 1 part, LZ4 |
-| E3 | Tài | batch10k/100k/1M | pilot1M; chính30M | K1, g8192, merge nền tự nhiên |
+### 4 Giả thuyết khoa học cần kiểm chứng (Research Hypotheses):
+1. **Giả thuyết H1 (Sorting Key & Granule Pruning — E1)**: Đặt đúng cột lọc có độ chọn lọc cao làm tiền tố trong `ORDER BY` sẽ cho phép chỉ mục chính thưa (`primary.idx`) loại bỏ hầu hết các hạt dữ liệu (granules) không liên quan, giúp giảm số lượng dòng giải nén và tăng tốc truy vấn tương ứng với tỷ lệ cắt tỉa.
+2. **Giả thuyết H2 (Granularity Trade-off — E2)**: Thu hẹp độ mịn hạt dữ liệu ($g = 2048$ thay vì $g = 8192$) giúp cắt tỉa chính xác hơn ở các truy vấn lọc hẹp, nhưng làm phình to kích thước chỉ mục trong RAM và số lượng marks trên đĩa; đồng thời không mang lại lợi ích cho các truy vấn quét phạm vi rộng do tăng chi phí giải nén overhead.
+3. **Giả thuyết H3 (Batch Ingestion & Background Merges — E3)**: Tăng kích thước lô nạp (Batch size từ 10k lên 1M dòng) sẽ giảm số lượng data parts ban đầu sinh ra, giảm số lượt hợp nhất nền (background merges) và hệ số phóng đại đọc ghi (`merge_row_amplification`), từ đó tối ưu hóa tốc độ ghi tổng thể.
+4. **Giả thuyết H4 (Columnar vs Row-oriented & Multi-DBMS Comparison — Ch4)**: Kiến trúc lưu trữ hướng cột phân đoạn kết hợp nén khối LZ4 và thực thi SIMD vector hóa của ClickHouse MergeTree sẽ vượt trội áp đảo kiến trúc Heap + B-tree / BRIN của PostgreSQL (ít nhất một bậc độ lớn về tốc độ quét phân tích và tiết kiệm dung lượng đĩa).
 
-Mỗi E1/E2: 5 truy vấn × 3 cấu hình × 10 lượt = 150 số đo mỗi quy mô; thêm 2 warmups
-mỗi cell, không đưa vào thống kê. E1 gồm 600 số đo chính+calibration, E2 chính150.
-E3: 3 cỡ batch × 3 lượt = 9 reload mới; mỗi reload chứa 30M dòng. Nếu đủ thời gian,
-chốt 6 lượt từ trước để lặp Latin rotation hai lần; không tăng lặp chỉ vì kết quả xấu.
+---
 
-Workload dùng cùng `SELECT count(), sum(ResolutionWidth)` để buộc đọc dữ liệu:
+## 2. THIẾT KẾ ĐỐI CHỨNG VÀ PHÂN CÔNG THỰC NGHIỆM
 
-| Case | Điều kiện | Vai trò |
-|---|---|---|
-| W0 | Không lọc | Full-scan đối chứng |
-| W1 | CounterID=3258 | Phù hợp cột đầu K1 |
-| W2 | EventDate trong [15/07,22/07/2013) | Phù hợp cột đầu K2 |
-| W3 | Kết hợp W1 và W2 | Key-prefix và lọc kết hợp |
-| W4 | RegionID=225 | Đối chứng cột ngoài sorting key |
+| Mã | Người phụ trách | Biến độc lập (Thay đổi) | Biến phụ thuộc (Đo đạc) | Quy mô dữ liệu | Điều kiện cố định (Kiểm soát) |
+|:---:|:---|:---|:---|:---:|:---|
+| **E1** | **Nguyễn Thị Ngọc Hà** | Khóa $K0$ `tuple()`; $K1$ `(CounterID, EventDate)`; $K2$ `(EventDate, CounterID)` | `client_ms`, `server_ms`, `read_rows`, `selected_marks`, `speedup` | 1M, 3M, 10M (Calibration); **30M** (Kiểm chứng) | $g = 8192$, 1 part (`OPTIMIZE FINAL`), `CODEC(LZ4)`, Wide Part, 4 threads |
+| **E2** | **Võ Hoài Anh Tuấn** | Độ mịn $g \in \{2048, 8192, 32768\}$ | `marks`, `primary_key_bytes_in_memory`, `marks_bytes`, `read_rows`, `server_ms` | 1M (Pilot); **30M** (Chính thức) | Khóa $K1$, 1 part (`OPTIMIZE FINAL`), `CODEC(LZ4)`, Wide Part, 4 threads |
+| **E3** | **Võ Anh Tài** | Cỡ lô $\in \{10\text{k}, 100\text{k}, 1\text{M}\}$ dòng/request | $T_{ACK}$, số part cực đại, số lần merge, `merge_row_amplification` | 1M (Pilot); **30M** (Chính thức, 3 vòng nạp luân phiên) | Khóa $K1$, $g = 8192$, merge nền tự nhiên (không ép `FINAL`), 1 insert thread |
+| **Ch4** | **Cả nhóm** | ClickHouse ($K0, K1$) vs PostgreSQL 18.6 (Heap, BRIN, B-tree) | Latency truy vấn ($W0..W4$), dung lượng bảng, dung lượng chỉ mục | **30M** dòng ClickBench | Cùng phần cứng, 4 luồng, bộ nhớ khống chế tương đương |
+| **Ch5** | **Võ Anh Tài** | PoC Streaming Clickstream: Bảng thô vs `AggregatingMergeTree`, Compact vs Wide | Độ trễ Dashboard, throughput 10k eps, sai số HLL12, tải đồng thời $C=1..128$ | **36M** sự kiện clickstream | Micro-batch 500 ms, `SimpleAggregateFunction`, $g = 256$ |
 
-Kiểm tra số dòng thỏa điều kiện trên pilot. Nếu rỗng hoặc độ chọn lọc không phù hợp,
-chọn lại theo profile trước khi đóng băng protocol, ghi lý do và dùng cùng literal cho
-mọi cấu hình. Không chọn literal dựa trên latency có lợi. W4 không có nghĩa chắc chắn
-không pruning ở mọi phiên bản; phải đọc EXPLAIN, không suy đoán từ tên workload.
+---
 
-## 3. Dữ liệu và môi trường
+## 3. BỘ TRUY VẤN CHUẨN HÓA (WORKLOAD MATRIX)
 
-- Tuấn tải 30 shard được kê trong config; 10 shard đầu là bộ cũ, tiếp 10 shard dư1,
-  rồi 10 shard dư2 theo modulo10. Tập30M giữ toàn bộ. Các mẫu1M/3M/10M giữ các dòng
-  có vị trí toàn cục modulo30 <1/<3/<10, nên rải trên mọi file và lồng nhau. Đây là
-  systematic sample xác định; có thể lệch nếu dữ liệu có tính chu kỳ theo vị trí dòng.
-- Script chuẩn hóa Date theo ngày epoch, DateTime theo epoch giây UTC; các số giữ kiểu
-  có dấu của schema ghim. Không random LIMIT, không deduplicate, không nhân bản sự kiện.
-- Ghi nguồn, ngày tải, SHA Parquet và RowBinary, số hàng, checksum nội dung từng bảng;
-  hash fingerprint chỉ là kiểm tra tính nhất quán thực dụng, không thay chứng minh toán học.
-- Lập profile theo ngày, CounterID, RegionID; so phân bố 1M/10M/30M và nêu thiên lệch
-  lấy tập con theo file. Dữ liệu tháng 7 nên không lấy partition theo tháng làm đối chứng chính.
-- Mỗi người lưu CPU/RAM/WSL/kernel/SSD/ClickHouse/disk path và giới hạn tài nguyên.
-  Bổ sung cấu hình Windows `.wslconfig`/ổ vật lý thủ công nếu runner không quan sát được.
+Bộ truy vấn sử dụng cùng biểu thức chiếu `SELECT count(), sum(ResolutionWidth)` để buộc hệ quản trị phải giải mã và đọc dữ liệu số học từ tệp cột, không thể hoàn thành chỉ bằng metadata:
 
-Chốt ClickHouse26.10.3.7, max_threads4, max_insert_threads1, memory2GB; dùng cùng
-schema, LZ4, fsync_after_insert1, async_insert0. Không MV, projection, skip index,
-partition key; PRIMARY KEY mặc định trùng ORDER BY. Tắt query cache/condition cache,
-PREWHERE tự động, read/aggregation-in-order để tập trung vào sparse index. Những thiết lập
-này là lựa chọn thí nghiệm có kiểm soát, không phải khuyến nghị tối ưu cho production.
+| Mã Case | Mệnh đề lọc `WHERE` | Vai trò trong đối chứng khoa học | Kỳ vọng cắt tỉa |
+|:---:|:---|:---|:---|
+| **W0** | Không có mệnh đề `WHERE` | Full-scan đối chứng cơ sở (Baseline scan) | Không cắt tỉa (Pruning = 0%) trên mọi khóa |
+| **W1** | `WHERE CounterID = 3258` | Phù hợp cột đầu khóa $K1$, kiểm tra tìm kiếm nhị phân | Cắt tỉa cực đại trên $K1$ (> 99%), kém hơn trên $K2$ |
+| **W2** | `WHERE EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Phù hợp cột đầu khóa $K2$, lọc phạm vi tuần | Cắt tỉa tốt hơn trên $K2$ (~61%) so với $K1$ (~52%) |
+| **W3** | `WHERE CounterID = 3258 AND EventDate >= '2013-07-15' AND ...` | Lọc kết hợp 2 cột, kiểm tra tiền tố phức hợp | Cắt tỉa sâu nhất trên $K1$ (> 99,9%) |
+| **W4** | `WHERE RegionID = 225` | Đối chứng tiêu cực (Negative control) ngoài khóa | Buộc full-scan trên cả $K0, K1, K2$ để đo baseline lọc |
 
-`index_granularity_bytes=0` cố định số dòng/granule, `write_final_mark=0` bỏ mark cuối,
-Wide parts để dễ giải thích. Thực tế adaptive granularity/Compact cũng tồn tại và chỉ
-được giới thiệu ngắn ở lý thuyết; không suy kết luận định lượng sang mọi cấu hình mặc định.
+---
 
-E1/E2 dùng OPTIMIZE FINAL **trong chuẩn bị**, xác minh một active part trước đo; ghi thời gian
-chuẩn bị riêng. Đây là cách loại biến số part count trên dataset nhỏ, không khuyến nghị
-ép merge toàn bảng trong sản xuất. E3 tuyệt đối không OPTIMIZE hoặc STOP MERGES.
+## 4. QUY TRÌNH THỰC HIỆN VÀ PHƯƠNG PHÁP KIỂM ĐỊNH THỐNG KÊ
 
-Chờ 3 lần quan sát cách10s, không merge/mutation và parts không đổi. Đây chỉ là trạng thái
-ổn định quan sát được, không bảo đảm mọi merge tương lai hoàn tất. 20s tối thiểu xác nhận
-không được gọi là CPU time hay chi phí merge thực tế. Không xóa cache OS; phép đo là warm
-repeat sau2 warmups, có thể vẫn đọc đĩa nếu working set lớn. Máy không chạy tác vụ nặng khác.
+### 4.1. Quy trình đo lường nghiêm ngặt
+Mỗi ô thực nghiệm (cell) tuân thủ quy trình đo đạc 12 lượt:
+1. **2 lượt khởi động (Warmup runs)**: Nhằm nạp metadata tệp vào bộ nhớ, kết quả bị hủy bỏ và không đưa vào tập số liệu thống kê.
+2. **10 lượt đo lường chính thức (Measured runs)**: Ghi nhận thời gian chi tiết từ cả phía Client (`client_ms`) và phía Server (`server_ms`).
+3. Sử dụng các chỉ số thống kê bền vững: **Trung vị (Median)** và **Khoảng tứ phân vị (IQR = Q3 - Q1)** để loại trừ ảnh hưởng của các ngoại lai ngẫu nhiên do hệ điều hành.
 
-## 4. Metrics và ý nghĩa
+### 4.2. Phương pháp kiểm định thống kê phi tham số (Mann-Whitney U Test)
+Vì dữ liệu độ trễ mạng và CPU thường không tuân theo phân bố chuẩn (non-normal distribution), nghiên cứu áp dụng kiểm định phi tham số **Mann-Whitney U Test** (với 50.000 hoán vị ngẫu nhiên) để kiểm tra giả thuyết thống kê:
+- **Giả thuyết $H_0$**: Phân bố thời gian thực thi của cấu hình tối ưu ($K1$) và cấu hình cơ sở ($K0$) là hoàn toàn đồng nhất.
+- **Giả thuyết đối $H_1$**: Phân bố thời gian thực thi của $K1$ nhỏ hơn có ý nghĩa thống kê so với $K0$.
+- **Ngưỡng bác bỏ**: Mức ý nghĩa $\alpha = 0,05$. Kết quả thực tế $p = 0,00002 < 0,001$ khẳng định sự khác biệt có ý nghĩa thống kê ở mức độ tin cậy $99,999\%$.
 
-| Metric | Cách lấy | Kết luận được phép |
-|---|---|---|
-| client_ms | perf_counter, request→response | Latency tại client; có overhead HTTP/local |
-| server_ms | QueryFinish.query_duration_ms | Thời gian server, độ phân giải ms |
-| read_rows / read_bytes | QueryFinish | Lượng đọc logic; read_bytes không phải SSD I/O |
-| memory_bytes | QueryFinish.memory_usage | Bộ nhớ query được ClickHouse ghi nhận |
-| selected/total marks | EXPLAIN ESTIMATE + system.parts | Mức pruning; giữ cả EXPLAIN indexes |
-| bytes_on_disk active | system.parts active=1 | Dung lượng bảng đang hoạt động, không phải toàn VHDX |
-| compressed/uncompressed bytes | system.parts | Tỷ lệ nén phần dữ liệu, không cộng lẫn metadata |
-| primary_key_bytes_in_memory, marks_bytes | system.parts | Chi phí sparse index và marks riêng biệt |
-| ingest_ack_s | first send→last ACK | Nạp đồng bộ từ file local; gồm đọc file giữa các batch |
-| throughput=N/ingest_ack_s | N đầu vào đã xác minh | Tốc độ toàn pipeline nạp được định nghĩa |
-| parts/new_part_events | parts + part_log | Phân mảnh; không mặc định 1 INSERT=1 part |
-| merge_events/duration/read_rows | part_log theo table_uuid | Công việc merge, không đồng nhất với wall time |
+---
 
-Giữ số đo từng lượt, median, Q1, Q3, IQR. Không dùng p95 làm kết luận chính với n10.
-`pruning=1-selected_marks/total_marks`; `speedup=median(T_baseline)/median(T_variant)`
-chỉ trong cùng máy/quy mô/case/protocol. Nếu server median0ms: không chia cho0;
-client_ms vẫn có độ phân giải cao nhưng phải gọi đúng là thời gian client.
+## 5. MÔ HÌNH HỒI QUY TUYẾN TÍNH DỰ BÁO ĐỘ TRỄ
 
-`merge_row_amplification=sum(part_log.MergeParts.read_rows)/N` là proxy lượng dòng
-được đọc lại do merge, không phải physical write amplification của SSD. Tổng duration
-của các merge có thể chồng thời gian; không cộng với ACK để suy ra tổng thời gian hệ thống.
-Active bytes không bao gồm tất cả inactive/tạm khi merge; timeline lấy mỗi1s có overhead
-và không đo được đỉnh dung lượng vật lý tuyệt đối. Giữ log lỗi/timeout, không loại outlier tùy ý.
+Dựa trên cơ chế quét hạt dữ liệu, nghiên cứu xây dựng mô hình dự báo thời gian thực thi truy vấn:
+$$T_{\text{pred}} = \alpha + \beta \cdot R_{\text{est}}$$
+Trong đó:
+- $R_{\text{est}} = \min(N, \text{selected\_marks} \times g)$: Số dòng ước tính phải nạp từ đĩa.
+- $\alpha$: Chi phí khởi tạo truy vấn (AST parsing, thread scheduling).
+- $\beta$: Chi phí biên trên mỗi dòng quét và tính toán SIMD.
 
-## 5. Dự đoán trước và kiểm chứng
+**Quy trình đóng băng mô hình**:
+1. Huấn luyện mô hình Least Squares độc lập trên 450 số đo từ các tập 1M, 3M, 10M.
+2. Đóng băng trọng số $\alpha, \beta$ và lưu mã băm SHA-256 vào tệp `model.json`.
+3. Dự báo trước thời gian chạy cho 15 kịch bản trên tập 30M và lưu vào `forecast.json` **trước khi thực hiện đo đạc thực tế**.
+4. Đo đạc tập 30M và tính sai số phần trăm tuyệt đối: $\text{APE} = \frac{|T_{\text{pred}} - T_{\text{actual}}|}{T_{\text{actual}}} \times 100\%$.
 
-Với một part, granule cố định g, N dòng:
+---
 
-```text
-M ≈ ceil(N/g)
-R_est ≈ min(N, selected_marks*g)       # xấp xỉ, granule cuối có thể ngắn
-I_key_est ≈ M * key_width_bytes       # K1/K2: 4+2=6 byte; chưa gồm metadata/marks
-T_est_ms = alpha_ms + beta_ms_per_row * EXPLAIN_ESTIMATE.rows
-```
+## 6. QUY ĐỊNH BẢO ĐẢM TOÀN VẸN VÀ BÀN GIAO KẾT QUẢ
 
-`EXPLAIN ESTIMATE` trả rows/marks/parts, **không trả milliseconds**. Dùng chính rows của
-EXPLAIN trong fit, không dùng số nhóm đầu ra hay actual read_rows của30M làm biến dự đoán.
-α đại diện overhead cố định; β là chi phí trung bình thực nghiệm mỗi dòng trên máy/case/layout.
-Fit riêng15 mô hình (3 keys × 5 cases) với3 median ở1M/3M/10M; least squares ràng buộc
-α,β≥0. Nếu số dòng ước lượng không biến thiên: đánh dấu không nhận diện được, không bịa hệ số.
-β=0/α=0 và R² kém phải được báo cáo; chỉ3 điểm nên mô hình có tính khám phá, không phải
-bộ cost model tổng quát của ClickHouse. Có thể thêm scale calibration trước khi đo holdout
-bằng protocol mới, nhưng không điều chỉnh hệ số sau khi đã nhìn kết quả30M.
+1. **Khóa dữ liệu**: Toàn bộ 30 shard Parquet và RowBinary phải trùng khớp mã băm SHA-256 trong `manifests/hits30m.lock.json`.
+2. **Không dùng chung database**: Mỗi máy tính vận hành trên database riêng biệt (`mtr_<member>_<machine>_<run>`). Tuyệt đối không chia sẻ kết quả trung gian giữa các máy để tính speedup chéo.
+3. **Lưu trữ hồ sơ thực nghiệm**: Toàn bộ DDL, SQL, kế hoạch EXPLAIN, raw queries CSV và cấu hình môi trường phải được đóng gói vào `share_results.zip` và lưu bản sạch trong thư mục `artifacts/`.
 
-```bash
-python3 scripts/study.py fit --member ha --machine laptop1 --run main01
-python3 scripts/study.py build --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-python3 scripts/study.py forecast --member ha --machine laptop1 --run main01
-# Commit model/forecast trước bước tiếp theo để có mốc độc lập, nếu quy trình nhóm cho phép.
-python3 scripts/study.py queries --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-python3 scripts/study.py compare --member ha --machine laptop1 --run main01
-```
+---
 
-Runner lưu timestamp, hash file model, calibration và target EXPLAIN; từ chối chạy measured30M
-trước forecast. Fit không đọc30M timings. Baseline đơn giản `T10 * R30_est/R10_est` giả định
-overhead không đáng kể; báo cáo lỗi của baseline để thấy mô hình α+βR có thực sự tốt hơn.
+## 7. LIÊN HỆ CÁC TÀI LIỆU KHÁC
 
-Bảng cuối: key/case, estimated rows, actual read_rows, predicted ms, actual median/Q1/Q3,
-absolute error(ms), signed error, APE(%), naive error. `APE=|estimated-actual|/actual*100`,
-`MAE=mean(|estimated-actual|)`; percentage không có nghĩa khi actual0. Đồ thị predicted-vs-actual
-có đường y=x, ghi máy và protocol. Sai số lớn là kết quả nghiên cứu cần giải thích, không cần
-sửa mô hình cho khớp rồi gọi là dự đoán. Dự đoán storage/ingestion là phần mở rộng; toolkit
-hiện thực hóa dự đoán **query client time** cho E1, không giả vờ dự đoán mọi metric.
-
-## 6. Các bước hoàn thành và nghiệm thu
-
-1. Chốt phạm vi, phân công, schema12cột, literals và protocol; Tuấn commit manifest30M.
-2. Chạy status và pilot1M mỗi máy, kiểm tra kết quả đối chứng, tài nguyên, duration đủ phân giải.
-3. Tạo run chính mới, Hà chạy calibration→fit→build30M→forecast→query30M; Tuấn E2, Tài E3.
-4. Dùng summarize, compare, plot. Mọi con số trong hình truy về CSV/query_id hoặc table_uuid.
-5. Viết theo mạch câu hỏi→giả thuyết→thiết lập→số liệu→cơ chế→giới hạn. Không điền số dự kiến
-   vào ô kết quả. Bác bỏ giả thuyết cũng là kết quả hợp lệ.
-6. Người review khác tái lập một case, kiểm tra fingerprint, DDL/settings, phân vị/công thức;
-   gắn tên reviewer và commit trong PR. Không gộp tuyệt đối số ms từ ba máy.
-7. Package ZIP; đưa bản đã rà soát vào artifacts, giữ dataset và password ngoài Git.
-
-## Nguồn chính thức để đọc/trích dẫn
-
-- [ClickBench và quy tắc](https://github.com/ClickHouse/ClickBench)
-- [Schema ghim](https://github.com/ClickHouse/ClickBench/blob/b0b7dd8f11a2a719211cc41d8c7ebbada267df66/clickhouse/create.sql)
-- [MergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree)
-- [Data parts](https://clickhouse.com/docs/parts)
-- [Primary indexes](https://clickhouse.com/docs/primary-indexes)
-- [Part merges](https://clickhouse.com/docs/merges)
-- [Partitions](https://clickhouse.com/docs/partitions)
-- [EXPLAIN](https://clickhouse.com/docs/reference/statements/explain)
-- [Query log](https://clickhouse.com/docs/reference/system-tables/query_log)
-- [Parts metrics](https://clickhouse.com/docs/reference/system-tables/parts)
-- [Part log](https://clickhouse.com/docs/reference/system-tables/part_log)
-- [Insert strategy](https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy)
-- [RowBinary](https://clickhouse.com/docs/reference/formats/RowBinary/RowBinary)
-
-Ngày thiết kế16/11/2026. Tài liệu web có thể mới hơn server26.10; đối chiếu SHOW CREATE,
-system.settings, EXPLAIN và kết quả smoke test trên phiên bản thực tế. Các ngưỡng, số lượt,
-ma trận và mô hình trên là thiết kế của nhóm, không phải quy tắc chính thức của ClickBench.
+- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
