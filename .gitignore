@@ -14,3 +14,4 @@ client.xml
 !/chapter-*/**/*.zip
 .DS_Store
 .publish/
+.idea/

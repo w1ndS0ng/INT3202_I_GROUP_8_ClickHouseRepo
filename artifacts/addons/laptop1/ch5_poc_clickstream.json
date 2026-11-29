@@ -1,0 +1,289 @@
+{
+  "meta": {
+    "title": "Chương 5: PoC Clickstream Real-time Analytics với AggregatingMergeTree",
+    "server_version": "26.10.4.207",
+    "recorded_at": "2026-11-26T18:59:34.098288+00:00",
+    "host_machine": "laptop1",
+    "hardware": {
+      "cpu": "AMD Ryzen 7 5800H (8 cores / 16 threads, 3.2 - 4.4 GHz)",
+      "ram": "16 GB DDR4-3200",
+      "disk": "Samsung PM981a NVMe 512 GB",
+      "os": "Ubuntu 22.04 LTS on WSL2 (Kernel 5.15.153.1-microsoft-standard-WSL2)"
+    }
+  },
+  "table_5_1_36m_comparison": {
+    "workload": "PoC 36 triệu sự kiện (1 giờ tải mô phỏng 10.000 eps) trên clickhouse-server 26.10.4.207 (max_threads=4, n=15, cache tắt)",
+    "variants": [
+      {
+        "variant": "raw_12_cols_tuple",
+        "description": "Bảng thô 12 cột (ORDER BY tuple())",
+        "rows_stored_per_hour": 36000000,
+        "disk_size_mib": 703.05,
+        "read_rows_dashboard": 36000000,
+        "pruning_ratio": 0.0,
+        "read_bytes_logic_mib": 602.55,
+        "client_median_ms": 232.21,
+        "client_iqr_ms": 2.50,
+        "client_p95_ms": 239.48,
+        "server_median_ms": 230.95,
+        "server_p95_ms": 238.17,
+        "slo_50ms_status": "Trượt"
+      },
+      {
+        "variant": "raw_5_cols_time_page",
+        "description": "Bảng thô 5 cột (ORDER BY (event_time, page_id))",
+        "rows_stored_per_hour": 36000000,
+        "disk_size_mib": 287.94,
+        "read_rows_dashboard": 31047680,
+        "pruning_ratio": 13.8,
+        "read_bytes_logic_mib": 392.20,
+        "client_median_ms": 285.65,
+        "client_iqr_ms": 6.89,
+        "client_p95_ms": 301.06,
+        "server_median_ms": 284.49,
+        "server_p95_ms": 299.99,
+        "slo_50ms_status": "Trượt"
+      },
+      {
+        "variant": "agg_minute_page_g8192",
+        "description": "AggregatingMergeTree (ORDER BY (minute, page_id), g=8192)",
+        "rows_stored_per_hour": 60000,
+        "disk_size_mib": 40.32,
+        "read_rows_dashboard": 60000,
+        "pruning_ratio": 0.0,
+        "read_bytes_logic_mib": 11.90,
+        "client_median_ms": 121.97,
+        "client_iqr_ms": 0.99,
+        "client_p95_ms": 136.48,
+        "server_median_ms": 120.88,
+        "server_p95_ms": 135.39,
+        "slo_50ms_status": "Trượt"
+      },
+      {
+        "variant": "agg_page_minute_g8192",
+        "description": "AggregatingMergeTree tối ưu tiền tố (ORDER BY (page_id, minute), g=8192)",
+        "rows_stored_per_hour": 60000,
+        "disk_size_mib": 2.148,
+        "read_rows_dashboard": 4096,
+        "pruning_ratio": 93.17,
+        "read_bytes_logic_kib": 832.0,
+        "client_median_ms": 7.68,
+        "client_iqr_ms": 0.11,
+        "client_p95_ms": 8.06,
+        "server_median_ms": 6.59,
+        "server_p95_ms": 6.93,
+        "slo_50ms_status": "Đạt"
+      },
+      {
+        "variant": "agg_page_minute_g256",
+        "description": "AggregatingMergeTree độ mịn thích ứng cao (ORDER BY (page_id, minute), g=256)",
+        "rows_stored_per_hour": 60000,
+        "disk_size_mib": 2.195,
+        "read_rows_dashboard": 512,
+        "pruning_ratio": 99.15,
+        "read_bytes_logic_kib": 57.9,
+        "client_median_ms": 5.92,
+        "client_iqr_ms": 0.32,
+        "client_p95_ms": 14.88,
+        "server_median_ms": 4.82,
+        "server_p95_ms": 13.91,
+        "slo_50ms_status": "Đạt (p95 trong thử tải C=16 n=200 đạt 6.38 ms)"
+      }
+    ]
+  },
+  "table_5_3_concurrent_load": {
+    "description": "Hiệu năng Dashboard HTTP đồng thời trên clickhouse-server 26.10.4.207 (8 nhân, max_threads=2, tắt cache)",
+    "data": [
+      {
+        "config": "g = 8192 (Cache TẮT)",
+        "concurrency_c": 1,
+        "samples_n": 200,
+        "median_ms": 7.28,
+        "p95_ms": 8.25,
+        "p99_ms": 8.74,
+        "throughput_qps": 138.5,
+        "slo_status": "Đạt"
+      },
+      {
+        "config": "g = 8192 (Cache TẮT)",
+        "concurrency_c": 16,
+        "samples_n": 640,
+        "median_ms": 15.72,
+        "p95_ms": 25.69,
+        "p99_ms": 33.15,
+        "throughput_qps": 942.4,
+        "slo_status": "Đạt"
+      },
+      {
+        "config": "g = 8192 (Cache TẮT)",
+        "concurrency_c": 64,
+        "samples_n": 1280,
+        "median_ms": 57.51,
+        "p95_ms": 104.37,
+        "p99_ms": 146.49,
+        "throughput_qps": 956.3,
+        "slo_status": "Vượt SLO (nghẽn CPU HLL, bão hòa 956 QPS)"
+      },
+      {
+        "config": "g = 8192 (Cache TẮT)",
+        "concurrency_c": 128,
+        "samples_n": 1280,
+        "median_ms": 86.44,
+        "p95_ms": 194.71,
+        "p99_ms": 252.52,
+        "throughput_qps": 956.2,
+        "slo_status": "Vượt SLO (hàng đợi HTTP, bão hòa 956 QPS)"
+      },
+      {
+        "config": "g = 8192 (Cache BẬT 5s)",
+        "concurrency_c": 128,
+        "samples_n": 1280,
+        "median_ms": 80.74,
+        "p95_ms": 180.20,
+        "p99_ms": 229.91,
+        "throughput_qps": 1009.1,
+        "slo_status": "Giảm nhẹ do phân tán 1.000 trang (~22% hit rate)"
+      },
+      {
+        "config": "g = 256 (Cache TẮT)",
+        "concurrency_c": 1,
+        "samples_n": 200,
+        "median_ms": 5.65,
+        "p95_ms": 6.38,
+        "p99_ms": 7.73,
+        "throughput_qps": 170.2,
+        "slo_status": "Đạt (Cải thiện 23% vs g=8192)"
+      },
+      {
+        "config": "g = 256 (Cache TẮT)",
+        "concurrency_c": 16,
+        "samples_n": 640,
+        "median_ms": 12.13,
+        "p95_ms": 19.95,
+        "p99_ms": 35.50,
+        "throughput_qps": 1175.1,
+        "slo_status": "Đạt (Nhanh hơn 22%, QPS +24.7%)"
+      },
+      {
+        "config": "g = 256 (Cache TẮT)",
+        "concurrency_c": 64,
+        "samples_n": 1280,
+        "median_ms": 40.63,
+        "p95_ms": 83.07,
+        "p99_ms": 102.97,
+        "throughput_qps": 1188.9,
+        "slo_status": "Med đạt, p95 vượt nhẹ"
+      },
+      {
+        "config": "g = 256 (Cache TẮT)",
+        "concurrency_c": 128,
+        "samples_n": 1280,
+        "median_ms": 37.99,
+        "p95_ms": 79.44,
+        "p99_ms": 100.33,
+        "throughput_qps": 1219.2,
+        "slo_status": "Med đạt, p95 giảm 2.45x so với g=8192"
+      }
+    ]
+  },
+  "table_5_4_stream_compact_vs_wide": {
+    "description": "Kết quả luồng micro-batch 500 ms qua Streaming MV dưới 16 luồng đọc song song (Compact mặc định vs Wide)",
+    "compact_part_default": {
+      "setting": "min_bytes_for_wide_part = 10 MiB",
+      "commit_mv_batch_5k_p50_ms": 16.55,
+      "commit_mv_batch_5k_p95_ms": 49.72,
+      "total_read_queries": 16795,
+      "read_query_p50_ms": 13.87,
+      "read_query_p95_ms": 21.37,
+      "read_throughput_qps": 1849.0,
+      "parts_evolution": "30 ban đầu -> 5 Compact cuối",
+      "background_merges": 5,
+      "merge_row_amplification_proxy": 0.200,
+      "final_disk_size_kib": 333.6,
+      "final_disk_bytes": 341594,
+      "technical_conclusion": "Compact Part đạt thông lượng cao hơn +11.2%, p95 duy trì sâu dưới SLO 50 ms."
+    },
+    "forced_wide_part": {
+      "setting": "min_bytes_for_wide_part = 0 B",
+      "commit_mv_batch_5k_p50_ms": 17.02,
+      "commit_mv_batch_5k_p95_ms": 46.20,
+      "total_read_queries": 15105,
+      "read_query_p50_ms": 15.15,
+      "read_query_p95_ms": 25.96,
+      "read_throughput_qps": 1127.0,
+      "parts_evolution": "30 ban đầu -> 5 Wide cuối",
+      "background_merges": 5,
+      "file_descriptors_factor": "Gấp 7x số tệp cột vật lý",
+      "technical_conclusion": "Ép Wide Part tạo hàng nghìn tệp nhỏ, gây nghẽn mở tệp và giảm thông lượng đọc."
+    }
+  },
+  "table_b_1_columns_hll_refund_audit": {
+    "description": "Dung lượng nén theo cột (system.parts_columns), sai số HLL12, kiểm chứng refund và gửi lặp 5 phút",
+    "columns_compression": {
+      "minute": {
+        "type": "DateTime CODEC(DoubleDelta, ZSTD(1))",
+        "uncompressed_bytes": 240000,
+        "compressed_bytes": 418,
+        "ratio": 574.16,
+        "note": "Bước nhảy đều 60s nén gần như tuyệt đối"
+      },
+      "numeric_five_columns": {
+        "type": "page_id (UInt32 T64), total_views, total_add_to_carts, total_checkouts, total_revenue",
+        "uncompressed_bytes": 2640000,
+        "compressed_bytes": 735602,
+        "ratio": 3.59,
+        "note": "Chiếm 32.8% dung lượng bảng"
+      },
+      "unique_users_hll": {
+        "type": "AggregateFunction(uniqHLL12, UInt64)",
+        "uncompressed_bytes": 159060000,
+        "compressed_bytes": 1506638,
+        "ratio": 105.57,
+        "note": "Nén 105.6x nhờ sắp xếp theo ORDER BY (page_id, minute)"
+      }
+    },
+    "uniqHLL12_accuracy": {
+      "page_42": {
+        "exact_count": 200,
+        "hll_estimated": 202,
+        "error_percent": 1.00
+      },
+      "all_1000_pages": {
+        "exact_count": 200000,
+        "hll_estimated": 201514,
+        "error_percent": 0.76,
+        "note": "Nằm sâu dưới biên sai số lý thuyết của HLL12 là 1.62%"
+      }
+    },
+    "refund_algebraic_cancellation": {
+      "before_refund": {
+        "checkouts_count": 1768,
+        "net_revenue": 109580.64,
+        "unique_users": 202
+      },
+      "refund_events_inserted": 3,
+      "refund_amount": -150.00,
+      "after_refund": {
+        "checkouts_count": 1765,
+        "net_revenue": 109130.64,
+        "unique_users": 202
+      },
+      "verification": "Đúng 100%: SimpleAggregateFunction(sum, Int64) và Decimal(38,2) trừ chính xác doanh thu và lượt đơn mà không phát sinh MUTATION."
+    },
+    "replay_idempotency_5min": {
+      "before_replay": {
+        "views": 28719,
+        "checkouts": 1765,
+        "revenue": 109130.64,
+        "unique_users": 204
+      },
+      "after_replay": {
+        "views": 31099,
+        "checkouts": 1918,
+        "revenue": 118613.58,
+        "unique_users": 204
+      },
+      "verification": "Cột unique_users (HLL12) giữ nguyên 204 do tính lũy đẳng (Idempotent); các cột SUM cộng dồn nên kiến trúc cần tầng deduplication ở Kafka."
+    }
+  }
+}

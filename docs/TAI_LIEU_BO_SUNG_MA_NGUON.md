@@ -1,0 +1,333 @@
+# TÀI LIỆU BỔ SUNG: KIẾN TRÚC MÃ NGUỒN VÀ HƯỚNG DẪN KỸ THUẬT
+
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
+> **Phiên bản mã nguồn**: v1.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
+
+---
+
+## 1. TỔNG QUAN HỆ THỐNG MÃ NGUỒN
+
+Bộ mã nguồn của nghiên cứu được thiết kế với triết lý:
+1. **Khả năng tái lập tuyệt đối (Reproducibility)**: Toàn bộ quy trình từ tải dữ liệu, chuẩn hóa, phân vùng, nạp bảng, đo lường truy vấn, khớp mô hình toán học đến sinh bảng biểu/biểu đồ đều được tự động hóa qua CLI và script độc lập.
+2. **Không phụ thuộc thư viện ngoài cho runner lõi**: Tầng giao tiếp HTTP ClickHouse và runner đo lường chỉ sử dụng thư viện chuẩn của Python (`urllib.request`, `http.client`, `xml.etree.ElementTree`, `json`, `csv`). Các thư viện khoa học (`numpy`, `duckdb`, `matplotlib`) chỉ được sử dụng ở các module phân tích thống kê và vẽ hình.
+3. **Phân tách trách nhiệm và cô lập thực nghiệm**: Mỗi thành viên/máy tính vận hành trên cơ sở dữ liệu riêng biệt (`mtr_<member>_<machine>_<run>`), không xung đột tài nguyên hay ghi đè kết quả.
+
+---
+
+## 2. CẤU TRÚC THƯ MỤC DỰ ÁN
+
+```
+clickhouse-mergetree-study/
+├── .github/workflows/          # CI/CD tự động kiểm tra code style và unit tests
+│   └── check.yml
+├── configs/                    # Cấu hình thực nghiệm và file kết nối mẫu
+│   ├── client.example.xml      # Mẫu cấu hình tài khoản ClickHouse cục bộ
+│   └── protocol.json           # Protocol chuẩn hóa (schema, queries, tham số)
+├── data/                       # Dữ liệu 30 shard Parquet và RowBinary (git-ignored)
+│   ├── hits_0.parquet ... hits_92.parquet
+│   ├── hits_0.rowbinary ... hits_92.rowbinary
+│   ├── sample_1m.rowbinary, sample_3m.rowbinary, sample_10m.rowbinary
+│   └── manifest.json, samples.json, sample_consistency.json
+├── docs/                       # Tài liệu học thuật và tài liệu bổ sung
+│   ├── TAI_LIEU_BO_SUNG_MA_NGUON.md        # [Tài liệu này] Kiến trúc mã nguồn
+│   ├── TAI_LIEU_BO_SUNG_DU_LIEU.md          # Đặc tả dữ liệu, shard và lấy mẫu
+│   ├── TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md   # Kịch bản demo từng bước
+│   ├── TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md # Số liệu đo đạc & kiểm định
+│   ├── PROTOCOL_VI.md          # Giao thức thực nghiệm chính thức
+│   ├── START_HERE_VI.md        # Hướng dẫn khởi động nhanh
+│   ├── VALIDATION.md           # Biên bản kiểm định và nghiệm thu kỹ thuật
+│   ├── REPORT_PLAN_VI.md       # Đề cương chi tiết và kế hoạch biên soạn
+│   └── PAGE_BUDGET_VI.md       # Quy cách biên tập và trần trang
+├── manifests/                  # Khóa toàn vẹn và phân tích dữ liệu
+│   ├── hits30m.lock.json       # SHA-256 của toàn bộ 30 shard Parquet/RowBinary
+│   ├── hits30m.profile.json    # Phân bố thống kê (CounterID, RegionID, Date)
+│   ├── hits30m.sampling-audit.json # Kiểm định tính lồng nhau và phân bố mẫu
+│   └── hits30m.schema-audit.json   # Kiểm định kiểu dữ liệu và độ rộng byte
+├── report/                     # Báo cáo học thuật LaTeX và tài liệu tổng kết
+│   ├── [dbms] final 5.docx     # Bản báo cáo hoàn chỉnh (38 bảng, 14 hình)
+│   ├── main.tex, main2.tex     # Mã nguồn LaTeX báo cáo khoa học
+│   ├── preview.html            # Bản xem trước HTML trực quan
+│   ├── chapters/               # Các chương báo cáo tách rời (01 đến 05)
+│   ├── tables/                 # Bảng số liệu LaTeX xuất tự động
+│   └── fig*.png                # Hệ thống 14 biểu đồ và sơ đồ kiến trúc
+├── results/                    # Dữ liệu thô thu thập từ các lần chạy benchmark
+│   └── ha/laptop1/main01/      # Kết quả chi tiết lượt chạy chính của thành viên Hà
+│       ├── checks/             # Log kiểm tra tính đúng đắn dữ liệu
+│       ├── ddl/                # Lệnh DDL thực tế đã thực thi
+│       ├── explain/            # Kế hoạch thực thi EXPLAIN indexes=1
+│       ├── figures/            # Biểu đồ phân tích định dạng PNG/SVG
+│       ├── latex/              # Bảng tổng hợp xuất sang LaTeX
+│       ├── model/              # Trọng số và dự báo của mô hình chi phí
+│       ├── queries/            # Raw timing của từng lần chạy query
+│       ├── setup/              # Thông tin môi trường phần cứng, OS, ClickHouse
+│       ├── summary/            # CSV tổng hợp latency, memory, storage
+│       └── share_results.zip   # Gói nén lưu trữ kết quả phân phối
+├── artifacts/                  # Kết quả đã được kiểm định chính thức
+│   ├── ha/laptop1/main01/      # Hồ sơ thực nghiệm E1 đóng băng
+│   └── addons/laptop1/         # Kết quả thực nghiệm mở rộng
+│       ├── duckdb_vs_clickhouse.json   # Đo đạc đối chứng DuckDB 2.0.1
+│       ├── mergetree_features.json     # Skipping indexes, Projections, Spill
+│       └── ch5_compact_wide_final.json # PoC Clickstream 10k eps & micro-batch
+├── scripts/                    # Scripts thực thi nghiên cứu và công cụ phụ trợ
+│   ├── study.py                # Điểm vào CLI chính của dự án
+│   ├── run_member.sh           # Script chạy tự động theo phân công thành viên
+│   ├── smoke_test.py           # Test nhanh toàn bộ pipeline trên dữ liệu giả
+│   ├── check_sample.py         # Kiểm tra tính nhất quán của các tập mẫu
+│   ├── exp_duckdb_vs_clickhouse.py     # Script đối chứng DuckDB vs ClickHouse
+│   ├── exp_mergetree_features.py       # Script khảo sát tính năng nâng cao MergeTree
+│   └── exp_ch5_compact_wide_and_final.py # Script đo lường PoC Chương 5
+├── src/mtstudy/                # Thư viện lõi Python của dự án
+│   ├── __init__.py
+│   ├── cli.py                  # Định nghĩa và phân phối các lệnh CLI
+│   ├── common.py               # HTTP Client, I/O JSON/CSV, hàm thống kê
+│   ├── dataset.py              # Xử lý shard, chuyển đổi RowBinary, lấy mẫu
+│   ├── runner.py               # Điều phối vòng đời bảng, đo đạc nạp/đọc
+│   ├── model.py                # Mô hình chi phí toán học tuyến tính
+│   └── analysis.py             # Tổng hợp số liệu, vẽ biểu đồ, xuất LaTeX
+├── tests/                      # Bộ kiểm thử đơn vị tự động
+│   └── test_core.py            # Unit tests kiểm tra logic cốt lõi
+├── requirements.txt            # Thư viện phụ thuộc
+└── README.md                   # Hướng dẫn tổng quan repository
+```
+
+---
+
+## 3. KIẾN TRÚC CÁC MODULE TRONG `src/mtstudy/`
+
+```mermaid
+flowchart TD
+    CLI[cli.py: Điểm tiếp nhận lệnh dòng lệnh] --> DATASET[dataset.py: Chuẩn bị & lấy mẫu dữ liệu]
+    CLI --> RUNNER[runner.py: Điều phối thực nghiệm Run]
+    CLI --> ANALYSIS[analysis.py: Phân tích & sinh báo cáo]
+    
+    RUNNER --> COMMON[common.py: ClickHouse HTTP Client & Tiện ích]
+    ANALYSIS --> MODEL[model.py: Mô hình chi phí tuyến tính]
+    ANALYSIS --> COMMON
+    DATASET --> COMMON
+```
+
+### 3.1. `mtstudy.common` — Hạ tầng kết nối và tiện ích toán học
+- **`Client`**: Lớp bao đóng kết nối HTTP nguyên bản tới ClickHouse Server (mặc định cổng `8123`).
+  - Hỗ trợ gửi truy vấn qua phương thức POST, truyền tải cấu hình tối ưu (`max_threads`, `use_query_cache=0`).
+  - Đọc cấu hình xác thực từ XML (`client.xml`) hoặc biến môi trường `CH_HOST`, `CH_HTTP_PORT`, `CH_USER`, `CH_PASSWORD`.
+  - Hàm `execute()`: Thực thi DDL/INSERT và trả về text phản hồi.
+  - Hàm `rows()`: Thực thi truy vấn với định dạng `FORMAT JSONEachRow` hoặc `FORMAT TabSeparatedWithNamesAndTypes`, tự động phân tích cú pháp sang kiểu dữ liệu Python.
+- **Xử lý thống kê**:
+  - `median()`, `percentile()`: Tính trung vị, phân vị Q1, Q3, IQR chính xác.
+  - `distribution()`: Tính bộ chỉ số thống kê mô tả (count, median, q1, q3, iqr) cho mảng số liệu latency.
+- **Tiện ích hệ thống**:
+  - `utc()`: Trả về dấu thời gian ISO 8601 chuẩn UTC.
+  - `read()` / `save()`: Đọc và ghi tệp JSON/CSV với mã hóa UTF-8 an toàn.
+  - `quote()`: Xử lý ký tự đặc biệt trong câu lệnh SQL để chống lỗi cú pháp.
+
+### 3.2. `mtstudy.dataset` — Tải, chuyển đổi định dạng và lấy mẫu xác định
+- **Quy trình chuẩn bị dữ liệu**:
+  - Tải 30 phân đoạn dữ liệu chuẩn từ nguồn ClickBench hits gốc (tệp Parquet nén zstd).
+  - Trích xuất chính xác 12 cột số/ngày/giờ được quy định trong `configs/protocol.json`.
+  - Chuyển đổi luồng byte nhị phân sang định dạng `RowBinary` chuẩn hóa của ClickHouse với độ rộng cố định **đúng 44 byte/dòng**:
+    - `EventTime`: 4 byte (Unix epoch UTC).
+    - `EventDate`: 2 byte (Epoch day).
+    - `CounterID`: 4 byte (`Int32`).
+    - `UserID`: 8 byte (`Int64`).
+    - `ClientIP`: 4 byte (`Int32`).
+    - `RegionID`: 4 byte (`Int32`).
+    - Các cờ nhị phân và mã số: `JavaEnable` (1 byte), `GoodEvent` (1 byte), `ResolutionWidth` (2 byte), `ResolutionHeight` (2 byte), `AdvEngineID` (1 byte), `HitColor` (1 byte).
+- **Thuật toán lấy mẫu hệ thống lồng nhau (Nested Systematic Sampling)**:
+  - Để đảm bảo tính lồng nhau hoàn hảo ($1M \subset 3M \subset 10M \subset 30M$) và phân bố đồng đều trên toàn bộ 30 shard mà không phụ thuộc vào bộ sinh số ngẫu nhiên:
+    $$\text{Tập 1M} = \{ r \mid \text{global\_row\_index}(r) \pmod{30} < 1 \}$$
+    $$\text{Tập 3M} = \{ r \mid \text{global\_row\_index}(r) \pmod{30} < 3 \}$$
+    $$\text{Tập 10M} = \{ r \mid \text{global\_row\_index}(r) \pmod{30} < 10 \}$$
+    $$\text{Tập 30M} = \text{Toàn bộ 30 shard (30.000.000 dòng)}$$
+- **Kiểm định tính toàn vẹn (Fingerprinting)**:
+  - Sinh mã băm SHA-256 cho từng tệp Parquet và RowBinary, ghi nhận vào `manifests/hits30m.lock.json`.
+  - Tính checksum nội dung tuần tự của các cột dữ liệu để đảm bảo tệp RowBinary đại diện 100% dữ liệu gốc trong Parquet.
+
+### 3.3. `mtstudy.runner` — Quản trị vòng đời thực nghiệm
+Lớp `Run` điều phối các pha thực nghiệm trên môi trường ClickHouse:
+- **`initialize()`**:
+  - Tạo cơ sở dữ liệu biệt lập: `mtr_<member>_<machine>_<run>`.
+  - Khởi tạo thư mục kết quả `results/<member>/<machine>/<run>/` kèm các thư mục con: `ddl/`, `queries/`, `explain/`, `summary/`, `figures/`.
+  - Thu thập thông tin phần cứng và môi trường chạy (`environment.json`): phiên bản OS, nhân Linux, xung nhịp CPU, dung lượng RAM, phiên bản ClickHouse Server, múi giờ.
+- **`build()`**:
+  - Sinh và thực thi câu lệnh `CREATE TABLE` tương ứng với biến thể thực nghiệm:
+    - **Thực nghiệm E1**: Bảng `keys_<scale>_k0` (khóa `tuple()`), `keys_<scale>_k1` (khóa `(CounterID, EventDate)`), `keys_<scale>_k2` (khóa `(EventDate, CounterID)`). Cố định `index_granularity = 8192`.
+    - **Thực nghiệm E2**: Bảng `granularity_<scale>_g2048`, `granularity_<scale>_g8192`, `granularity_<scale>_g32768`. Cố định khóa K1.
+  - Nạp dữ liệu qua HTTP streaming với `FORMAT RowBinary`.
+  - Ép gom thành một part duy nhất thông qua lệnh `OPTIMIZE TABLE ... FINAL` (được kiểm soát chặt chẽ trong E1/E2 để cô lập cấu trúc part).
+- **`queries()`**:
+  - Thực thi tuần tự 5 kịch bản truy vấn chuẩn hóa ($W0, W1, W2, W3, W4$).
+  - Giao thức đo lường nghiêm ngặt:
+    - **2 lần chạy khởi động (warmup)**: Loại bỏ chi phí nạp metadata và mở tệp ban đầu.
+    - **10 lần đo chính thức**: Ghi nhận thời gian đo từ phía Client (`client_ms`) và từ phía Server (`server_ms`).
+    - Lấy thông tin giải phẫu từ ClickHouse: `read_rows`, `read_bytes`, `memory_bytes`, `selected_marks`, `total_marks` từ `system.query_log` và `EXPLAIN indexes = 1`.
+  - Đảm bảo vô hiệu hóa cache: `use_query_cache = 0`, `use_query_condition_cache = 0`.
+- **`ingest()`**:
+  - Thực nghiệm E3: Đo lường cơ chế gom lô (Batch Ingestion) với các kích cỡ 10.000, 100.000 và 1.000.000 dòng/lệnh.
+  - Ghi nhận thời gian xác nhận ghi của Client (`T_ACK`), số lượng data parts ban đầu sinh ra, theo dõi các lượt hợp nhất nền tự nhiên qua bảng `system.merges` và `system.part_log`.
+
+### 3.4. `mtstudy.model` — Mô hình chi phí toán học tuyến tính
+Xây dựng mô hình ước lượng thời gian thực thi truy vấn dựa trên số hạt dữ liệu được quét:
+$$T_{\text{predicted}} = \alpha + \beta \cdot R_{\text{est}}$$
+Trong đó:
+- $R_{\text{est}} = \text{selected\_marks} \times g$: Số lượng dòng ước tính phải nạp vào bộ nhớ.
+- $\alpha$: Chi phí khởi tạo cố định của câu truy vấn (AST parsing, query planning, điều phối luồng thread).
+- $\beta$: Chi phí biên trên mỗi dòng quét và giải nén qua bộ lọc vector hóa SIMD.
+- Module cung cấp hàm khớp bình phương tối thiểu (Ordinary Least Squares - OLS), tính toán hệ số xác định hiệu chỉnh $R^2$, độ lệch chuẩn phần dư, và kiểm chứng chéo trên tập holdout 30M.
+
+### 3.5. `mtstudy.analysis` — Xử lý kết quả, trực quan hóa và xuất bản
+- **`calibrate()`**: Khớp các tham số $\alpha, \beta$ của mô hình trên các tập dữ liệu nhỏ (1M, 3M, 10M).
+- **`forecast()`**: Áp dụng mô hình đã huấn luyện để dự báo độ trễ trên tập kiểm chứng 30M và tính sai số phần trăm tuyệt đối trung bình (MAPE).
+- **`compare()`**: Đánh giá tương quan giữa các biến thể khóa, tính hệ số tăng tốc (Speedup factor) và tỷ lệ cắt tỉa hạt dữ liệu (Pruning ratio).
+- **`summarize()`**: Xuất dữ liệu thống kê tổng hợp ra các tệp CSV (`queries.csv`, `storage.csv`, `estimated_vs_actual.csv`).
+- **`plot()`**: Sử dụng `matplotlib` sinh hệ thống biểu đồ chuẩn khoa học: biểu đồ hộp (Boxplot) thể hiện phân bố độ trễ, biểu đồ thanh so sánh pruning, biểu đồ hồi quy tuyến tính.
+- **`export_latex()`**: Tự động chuyển đổi các bảng số liệu CSV sang định dạng bảng mã LaTeX sẵn sàng chèn vào báo cáo chính (`report/tables/`).
+
+---
+
+## 4. CHI TIẾT CÁC SCRIPT THỰC NGHIỆM BỔ SUNG TRONG `scripts/`
+
+Ngoài runner lõi, repository bổ sung 3 kịch bản thực nghiệm chuyên sâu nhằm mở rộng phạm vi nghiên cứu, đối chứng đa hệ quản trị và kiểm chứng giải pháp thực tế:
+
+### 4.1. `scripts/exp_duckdb_vs_clickhouse.py`
+- **Mục tiêu**: Thực nghiệm đối chứng trực diện giữa ClickHouse MergeTree và DuckDB 2.0.1 (hệ quản trị OLAP nhúng hướng cột hàng đầu hiện nay) trên đúng 30 triệu dòng ClickBench hits và 4 luồng xử lý song song.
+- **Phương pháp luận**:
+  - Xuất dữ liệu từ ClickHouse sang tệp trung gian Apache Parquet chuẩn (`/tmp/duckdb_ch_exp/hits_30m.parquet`).
+  - Nạp và tạo bảng trong DuckDB, đo lường thời gian xây dựng (`duck_build_s`) và dung lượng tệp cơ sở dữ liệu (`storage_bytes`).
+  - Thực thi chuỗi 5 truy vấn phân tích $W0..W4$ trên cả hai hệ quản trị (10 lượt lặp đo lường sau 2 lượt warmup).
+  - Áp dụng kiểm định hoán vị phi tham số **Mann-Whitney U Test** với 50.000 hoán vị (`perm_mwu`) để kiểm tra mức độ có ý nghĩa thống kê của sự chênh lệch hiệu năng.
+- **Đầu ra**: Tệp `artifacts/addons/laptop1/duckdb_vs_clickhouse.json`.
+
+### 4.2. `scripts/exp_mergetree_features.py`
+- **Mục tiêu**: Giải phẫu sâu các tính năng vật lý nâng cao của ClickHouse MergeTree:
+  1. Đánh giá hiệu quả của **Chỉ mục Bỏ qua (Skipping Indexes)**: Tạo bảng với `minmax` và `bloom_filter` trên cột `RegionID`. So sánh khả năng cắt tỉa khi truy vấn trên cột không nằm ở tiền tố khóa ($W4$).
+  2. Đánh giá tính năng **Phép chiếu (Projections)**: Tạo bảng có `PROJECTION` được sắp xếp tối ưu theo `RegionID`. Đo lường tốc độ tăng tốc khi ClickHouse tự động chuyển hướng truy vấn sang bản chiếu con.
+  3. Kiểm chứng cơ chế **Tràn đĩa khi cạn kiệt bộ nhớ (External Memory Spill)**: Ép giới hạn bộ nhớ `max_memory_usage = 200000000` (~190 MiB) và kích hoạt `max_bytes_before_external_group_by`, chứng minh năng lực hoàn thành truy vấn của ClickHouse bằng cách chuyển các khối gom nhóm tạm xuống đĩa thay vì gây lỗi bộ nhớ (`Out of Memory`).
+- **Đầu ra**: Tệp `artifacts/addons/laptop1/mergetree_features.json`.
+
+### 4.3. `scripts/exp_ch5_compact_wide_and_final.py`
+- **Mục tiêu**: Kiểm chứng thực nghiệm PoC Chương 5 — Hệ thống phân tích Clickstream thời gian thực:
+  1. **Chuyển dịch phân đoạn từ Compact sang Wide**: Bơm 20 lô dữ liệu vi mô (micro-batches) liên tục mỗi 500 ms (tương ứng tải 10.000 sự kiện/giây) vào bảng trạng thái tiền tổng hợp dưới áp lực **16 luồng đọc đồng thời**. Đo lường độ trễ đọc và chu kỳ chuyển đổi từ Compact Part sang Wide Part khi kích thước vượt ngưỡng `min_bytes_for_wide_part = 10 MiB`.
+  2. **Đo lường chi phí ép `FINAL` trong ReplacingMergeTree**: So sánh truy vấn phân tích tài chính giữa việc gom nhóm chủ động (`sumIf(...)`) trên `AggregatingMergeTree` so với việc dùng mệnh đề `FINAL` trên bảng `ReplacingMergeTree` có 5% dữ liệu cập nhật/loại trùng. Chứng minh mệnh đề `FINAL` làm tăng thời gian truy vấn lên gấp 3,8× và gây áp lực CPU lớn do phải giải mã và trộn phân đoạn tại thời điểm đọc.
+- **Đầu ra**: Tệp `artifacts/addons/laptop1/ch5_compact_wide_final.json`.
+
+---
+
+## 5. HƯỚNG DẪN CÀI ĐẶT VÀ SỬ DỤNG MÃ NGUỒN
+
+### 5.1. Yêu cầu môi trường
+- **Hệ điều hành**: Linux (Ubuntu 22.04 LTS hoặc WSL2 trên Windows).
+- **ClickHouse**: Phiên bản ổn định `26.10.3.7` (hoặc các bản nhánh 26.10 LTS). Cả 3 thành phần Server, Client và Local phải đồng nhất phiên bản.
+- **Python**: Phiên bản $\ge 3.10$.
+- **Tài nguyên tối thiểu**: 4 Cores CPU, 16 GB RAM, 50 GB dung lượng ổ cứng SSD (ưu tiên NVMe).
+
+### 5.2. Cài đặt các thư viện phụ thuộc
+```bash
+# Kích hoạt môi trường ảo Python
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Cài đặt các gói phụ trợ
+pip install -r requirements.txt
+pip install duckdb numpy matplotlib
+```
+
+### 5.3. Cấu hình xác thực an toàn (`client.xml`)
+Không bao giờ ghi mật khẩu vào code hoặc commit lên GitHub. Tạo tệp XML bên ngoài repository:
+```bash
+mkdir -p ~/.config/mergetree-study
+cat << 'EOF' > ~/.config/mergetree-study/client.xml
+<config>
+    <host>127.0.0.1</host>
+    <user>default</user>
+    <password>YOUR_PASSWORD_HERE</password>
+</config>
+EOF
+chmod 600 ~/.config/mergetree-study/client.xml
+
+# Khai báo biến môi trường trỏ đến tệp cấu hình
+export CH_CONFIG="$HOME/.config/mergetree-study/client.xml"
+export CH_HOST=127.0.0.1
+export CH_HTTP_PORT=8123
+```
+
+### 5.4. Kiểm tra trạng thái hệ thống
+```bash
+# Kiểm tra kết nối HTTP và thu thập thông tin môi trường
+python3 scripts/study.py status
+```
+
+### 5.5. Chạy bộ kiểm thử tự động (Unit Tests)
+```bash
+python3 -m unittest discover -s tests -v
+```
+Kết quả mong đợi: Toàn bộ 5 bài test về schema, tính toàn vẹn mẫu lồng nhau, bảo toàn ranh giới byte của batch và tính hội tụ của mô hình chi phí đều đạt trạng thái `OK`.
+
+### 5.6. Thực thi nhanh toàn bộ quy trình (Smoke Test)
+Để kiểm tra tính thông suốt của toàn bộ chuỗi công cụ mà không cần đợi nạp 30 triệu dòng, chạy smoke test trên dữ liệu giả lập (30.000 dòng):
+```bash
+python3 scripts/smoke_test.py
+```
+
+---
+
+## 6. QUY TRÌNH TÁI LẬP CÁC THỰC NGHIỆM CHÍNH
+
+### 6.1. Thực nghiệm E1: Tác động của Sorting Key (Thành viên Hà)
+```bash
+# 1. Khởi tạo phiên chạy
+python3 scripts/study.py init --member ha --machine laptop1 --run main01
+
+# 2. Xây dựng các biến thể bảng trên tập 30M (K0, K1, K2)
+python3 scripts/study.py build --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
+
+# 3. Đo đạc các truy vấn W0 đến W4
+python3 scripts/study.py queries --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
+
+# 4. Huấn luyện mô hình chi phí từ các tập hiệu chuẩn và dự báo
+python3 scripts/study.py fit --member ha --machine laptop1 --run main01
+python3 scripts/study.py forecast --member ha --machine laptop1 --run main01
+
+# 5. Tổng hợp kết quả và vẽ biểu đồ
+python3 scripts/study.py summarize --member ha --machine laptop1 --run main01
+python3 scripts/study.py plot --member ha --machine laptop1 --run main01
+```
+
+### 6.2. Thực nghiệm E2: Tác động của Index Granularity (Thành viên Tuấn)
+```bash
+python3 scripts/study.py init --member tuan --machine wsl_xeon --run main01
+python3 scripts/study.py build --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
+python3 scripts/study.py queries --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
+python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
+```
+
+### 6.3. Thực nghiệm E3: Tác động của Batch Ingestion & Merges (Thành viên Tài)
+```bash
+python3 scripts/study.py init --member tai --machine laptop_i5 --run main01
+python3 scripts/study.py ingest --member tai --machine laptop_i5 --run main01 --scale 30m
+python3 scripts/study.py summarize --member tai --machine laptop_i5 --run main01
+```
+
+### 6.4. Thực nghiệm Mở rộng & Đối chứng Đa hệ quản trị
+```bash
+# Đối chứng DuckDB vs ClickHouse
+python3 scripts/exp_duckdb_vs_clickhouse.py
+
+# Khảo sát Skipping Index, Projections & Spill
+python3 scripts/exp_mergetree_features.py
+
+# Khảo sát PoC Chương 5: Streaming Micro-batching & ReplacingMergeTree FINAL
+python3 scripts/exp_ch5_compact_wide_and_final.py
+```
+
+---
+
+## 7. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
+
+Tài liệu mã nguồn này cung cấp đầy đủ thông tin kỹ thuật về cách thức tổ chức, kiến trúc và vận hành của repository. Mọi kết quả được trình bày trong Báo cáo Nghiên cứu học phần (`report/[dbms] final 5.docx` và `report/main2.tex`) đều có thể được tái lập hoàn toàn từ mã nguồn này.
+
+Để tìm hiểu sâu hơn về các khía cạnh khác của nghiên cứu, vui lòng tham khảo các tài liệu bổ sung liên kết dưới đây:
+- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md): Đặc tả cấu trúc 12 cột, 30 shard và cơ chế lấy mẫu.
+- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md): Kịch bản trình diễn trực tiếp từng bước.
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md): Bảng số liệu chi tiết và kiểm định thống kê.

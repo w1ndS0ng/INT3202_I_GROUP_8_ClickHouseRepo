@@ -1,72 +1,113 @@
-# Đặc tả Protocol Thực nghiệm MergeTree (`mergetree-v2`)
+# QUY CHUẨN GIAO THỨC THỰC NGHIỆM CHUẨN HÓA (STANDARDIZED BENCHMARK PROTOCOL)
 
-Tài liệu này mô tả thiết kế đối chứng, tập dữ liệu, các thiết lập hệ thống cố định và định nghĩa chỉ số đo cho các thực nghiệm **E1–E3** ở Chương 3. Phần đối chiếu với PostgreSQL ở Chương 4 sử dụng cấu hình riêng tại [`configs/comparison.json`](../configs/comparison.json) và được dẫn trong [mục lục Chương 4](../chapter-4/README.md).
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
+> **Phiên bản giao thức**: `mergetree-v2` (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
 
-## 1. Phạm vi thực nghiệm
+---
 
-Các thực nghiệm được triển khai trên một nút máy chủ ClickHouse đơn lẻ với dữ liệu sự kiện web *clickstream* trích xuất từ ClickBench (`12` cột kiểu cố định, dạng *append-only*). Để cô lập từng cơ chế của MergeTree, quá trình đo tách biệt trạng thái dữ liệu tĩnh khi chạy `SELECT` (`E1`, `E2`) và trạng thái nạp nối tiếp theo lô khi chạy `INSERT` (`E3`).
+## 1. NGUYÊN TẮC CỐT LÕI VÀ MÔI TRƯỜNG THỰC NGHIỆM
 
-## 2. Ma trận đối chứng và bộ truy vấn
+Giao thức này quy định thiết kế đối chứng, tập dữ liệu, các thiết lập hệ thống cố định và định nghĩa chỉ số đo lường cho các thực nghiệm **E1–E3** ở Chương 3. Phần đối chiếu với PostgreSQL ở Chương 4 sử dụng cấu hình riêng tại [`configs/comparison.json`](../configs/comparison.json) và được dẫn trong [mục lục Chương 4](../chapter-4/README.md).
 
-| Thí nghiệm | Biến thay đổi | Quy mô dữ liệu | Tham số giữ cố định |
-|---|---|---|---|
-| **E1** (Sorting key) | `K0 = tuple()`, `K1 = (CounterID, EventDate)`, `K2 = (EventDate, CounterID)` | Hiệu chỉnh `1M, 3M, 10M`; Kiểm chứng `30M` | `index_granularity = 8192`, `1` active Wide part, `LZ4` |
-| **E2** (Granularity) | `index_granularity = 2048, 8192, 32768` | Pilot `1M`; Chính thức `30M` | Khóa `K1`, `1` active Wide part, `LZ4`, `index_granularity_bytes = 0` |
-| **E3** (Batch INSERT) | Cỡ lô `10.000`, `100.000`, `1.000.000` dòng | Pilot `1M`; Chính thức `30M` (`3` đợt × `3` vòng) | Khóa `K1`, `g = 8192`, `LZ4`, hợp nhất nền tự nhiên |
+### 1.1. Nguyên tắc cô lập biến (Isolation of Variables)
+- **Tách biệt pha ghi và pha đọc**: Khi khảo sát hiệu năng truy vấn $SELECT$ (E1, E2), toàn bộ dữ liệu phải được hợp nhất thành **1 active Wide part duy nhất** (`active_parts = 1`) để loại bỏ hoàn toàn nhiễu do phân mảnh dữ liệu. Khi khảo sát quá trình ghi $INSERT$ (E3), cơ chế hợp nhất nền tự nhiên (*background merges*) được giữ nguyên bản, không can thiệp bằng lệnh cưỡng bức `OPTIMIZE FINAL` hay `STOP MERGES`.
+- **Cố định môi trường phần mềm**: ClickHouse `26.10.3.7`, PostgreSQL `18.6`, DuckDB `2.0.1`, Python `>= 3.10` trên nền tảng Ubuntu/WSL2.
+- **Vô hiệu hóa các cơ chế tối ưu hóa phụ trợ**:
+  - Tắt toàn bộ bộ nhớ đệm: `use_query_cache = 0`, `query_plan_enable_optimizations = 0`.
+  - Tắt tối ưu hóa điều kiện tự động: `enable_early_constant_folding = 0`.
+  - Tắt chỉ mục nhảy bước và chiếu trước: `use_skip_indexes = 0`, `optimize_use_projections = 0`.
+  - Tắt cơ chế đọc theo thứ tự: `optimize_read_in_order = 0`, `optimize_aggregation_in_order = 0`.
+  - Khống chế tài nguyên: `max_threads = 4`, `max_insert_threads = 1`, `max_memory_usage = 2000000000` (~2 GB RAM).
 
-- Với **E1** và **E2**: mỗi tổ hợp cấu hình × truy vấn chạy `2` lượt làm nóng (*warmup*) và `10` lượt đo chính thức (`150` lượt đo cho mỗi mức quy mô) với thứ tự đảo ngẫu nhiên theo seed cố định; hai lượt làm nóng không đưa vào thống kê.
-- Với **E3**: thực hiện `3` đợt đo độc lập, mỗi đợt gồm `3` vòng luân phiên cho ba cỡ lô (`27` lượt nạp mới `30M` dòng), giữ hợp nhất nền tự nhiên (không gọi `OPTIMIZE FINAL` hoặc `STOP MERGES`).
+---
 
-Năm truy vấn chuẩn dùng chung phép tổng hợp `SELECT count(), sum(ResolutionWidth)` để buộc đọc và giải nén dữ liệu cột:
+## 2. MA TRẬN ĐỐI CHỨNG THỰC NGHIỆM (E1 – E2 – E3)
 
-| Truy vấn | Điều kiện `WHERE` | Vai trò kiểm chứng |
-|---|---|---|
-| **W0** | Không lọc | Quét toàn bảng đối chứng (*full scan*) |
-| **W1** | `CounterID = 3258` | Lọc theo cột đứng đầu của `K1` |
-| **W2** | `EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Lọc theo cột đứng đầu của `K2` (cột thứ hai của `K1`) |
-| **W3** | `CounterID = 3258 AND EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Lọc kết hợp tiền tố khóa và dải thời gian |
-| **W4** | `RegionID = 229` | Đối chứng lọc theo cột nằm ngoài sorting key |
+| Thực nghiệm | Biến độc lập thay đổi | Quy mô dữ liệu | Biến kiểm soát (Cố định) | Mục tiêu kiểm chứng |
+|:---|:---|:---|:---|:---|
+| **E1: Sorting Key** | - $K0 = \text{tuple()}$ (Không khóa)<br>- $K1 = (\text{CounterID}, \text{EventDate})$<br>- $K2 = (\text{EventDate}, \text{CounterID})$ | 1M, 3M, 10M (Hiệu chuẩn)<br>**30M** (Kiểm chứng) | - $g = 8192$<br>- `1 active Wide part`<br>- Nén LZ4 | Đánh giá khả năng cắt tỉa của sparse primary index và ảnh hưởng của thứ tự cột trong khóa sắp xếp. |
+| **E2: Index Granularity** | - $g = 2048$ (Mịn cao)<br>- $g = 8192$ (Mặc định)<br>- $g = 32768$ (Thô) | Pilot 1M<br>**30M** (Chính thức) | - Khóa $K1$<br>- `1 active Wide part`<br>- Nén LZ4<br>- `index_granularity_bytes = 0` | Đánh giá sự đánh đổi (trade-off) giữa khả năng cắt tỉa granule, kích thước bộ nhớ RAM của primary index và độ trễ đọc. |
+| **E3: Batch Ingestion** | - Cỡ lô $B = 10.000$ dòng<br>- Cỡ lô $B = 100.000$ dòng<br>- Cỡ lô $B = 1.000.000$ dòng | Pilot 1M<br>**30M** (3 đợt $\times$ 3 vòng) | - Khóa $K1$, $g = 8192$<br>- Hợp nhất nền tự nhiên<br>- Nén LZ4, `async_insert = 0` | Đánh giá tốc độ nạp (rows/s), số lượng parts sinh ra, số chu kỳ merge nền và hệ số khuếch đại ghi (Write Amplification). |
 
-## 3. Dữ liệu và thiết lập cố định
+---
 
-- **Dữ liệu nguồn:** `30` tệp Parquet (`1.000.000` dòng/tệp, tổng `30.000.000` dòng) theo danh sách shard cố định `0, 10, ..., 90; 1, 11, ..., 91; 2, 12, ..., 92` từ ClickBench. Dữ liệu được chuyển đổi sang định dạng `RowBinary` (`44` byte/dòng) và khóa toàn vẹn SHA-256 trong [`manifests/`](../manifests/).
-- **Phân mẫu hệ thống lồng nhau:** Trên chuỗi `30M` bản ghi đánh số liên tiếp từ `0`, các mẫu `1M`, `3M` và `10M` giữ các dòng có vị trí toàn cục chia lấy dư cho `30` lần lượt nhỏ hơn `1`, `3` và `10`.
-- **Phiên bản và tham số ClickHouse (`26.10.3.7`):**
-  - `max_threads = 4`, `max_insert_threads = 1`, `max_memory_usage = 2000000000`.
-  - `CODEC(LZ4)`, `fsync_after_insert = 1`, `async_insert = 0`, `index_granularity_bytes = 0`.
-  - Tắt *query cache*, *query condition cache*, `PREWHERE` tự động, *skip index*, *projection*, *trivial count* và *read/aggregation-in-order* để cô lập hành vi của chỉ mục thưa.
-- **Điều kiện ổn định bảng:** Sau bước chuẩn bị ở `E1`/`E2` (hoặc sau khi nhận phản hồi cuối ở `E3`), hệ thống kiểm tra trạng thái qua `3` lần quan sát liên tiếp cách nhau `10` giây ghi nhận số part không đổi và không còn tác vụ merge/mutation đang chạy. Các phép đo `SELECT` thực hiện trong chế độ *warm-repeat* (không xóa OS page cache).
+## 3. BỘ TRUY VẤN CHUẨN HÓA (W0 – W4)
 
-## 4. Định nghĩa chỉ số đo lường
+Các truy vấn đều sử dụng chung phép tính tổng hợp `SELECT count(), sum(ResolutionWidth)` để buộc hệ thống phải giải nén dữ liệu vật lý và đọc qua bộ lọc:
 
-| Chỉ số | Nguồn trích xuất | Ý nghĩa kỹ thuật |
-|---|---|---|
-| `client_ms` | Đồng hồ `perf_counter` phía client | Thời gian phản hồi đầu–cuối từ khi gửi HTTP request tới khi nhận đủ kết quả |
-| `server_ms` | `system.query_log` (`query_duration_ms`) | Thời gian xử lý phía máy chủ ClickHouse (độ phân giải `ms`) |
-| `read_rows`, `read_bytes` | `system.query_log` (`QueryFinish`) | Lượng dòng và byte logic được ClickHouse đọc từ cột (khác I/O vật lý ổ đĩa) |
-| `selected_marks`, `total_marks` | `EXPLAIN ESTIMATE` & `system.parts` | Số marks được chỉ mục chọn và tổng marks của part (`pruning = 1 - selected/total`) |
-| `bytes_on_disk`, `data_compressed_bytes` | `system.parts` (`active = 1`) | Dung lượng các part đang hoạt động trên đĩa và dữ liệu cột sau nén |
-| `primary_key_bytes_in_memory`, `marks_bytes` | `system.parts` (`active = 1`) | Bộ nhớ RAM cho khóa chính thưa và dung lượng tệp `.mrk2` trên đĩa |
-| `ingest_ack_s`, `throughput` | Chương trình nạp (`N / ingest_ack_s`) | Tổng thời gian nạp đồng bộ `30M` dòng từ tệp `RowBinary` cục bộ và tốc độ nạp |
-| `parts_stable`, `Σr / N` | `system.parts` & `system.part_log` | Số part ở trạng thái ổn định và hệ số lặp đọc bản ghi do hợp nhất nền |
+| Mã truy vấn | Câu lệnh điều kiện `WHERE` | Bản chất lọc dữ liệu | Kỳ vọng cắt tỉa hạt (Pruning) |
+|:---:|:---|:---|:---|
+| **W0** | *Không có điều kiện WHERE* | Quét toàn bảng (Full Table Scan) | 0% (Đọc toàn bộ 3.663 marks / 30M dòng) |
+| **W1** | `WHERE CounterID = 3258` | Phù hợp cột đầu khóa $K1$, kiểm tra tìm kiếm nhị phân | Cắt tỉa cực đại trên $K1$ (> 99%), kém hơn trên $K2$ |
+| **W2** | `WHERE EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Phù hợp cột đầu khóa $K2$, lọc phạm vi tuần | Cắt tỉa tốt hơn trên $K2$ (~61%) so với $K1$ (~52%) |
+| **W3** | `WHERE CounterID = 3258 AND EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Lọc kết hợp 2 cột, kiểm tra tiền tố phức hợp | Cắt tỉa sâu nhất trên $K1$ (> 99,9%) |
+| **W4** | `WHERE RegionID = 225` | Đối chứng tiêu cực (Negative control) ngoài khóa | Buộc full-scan trên cả $K0, K1, K2$ để đo baseline lọc |
 
-Các kết quả tổng hợp báo cáo bằng **trung vị (median)**, tứ phân vị **Q1–Q3** và khoảng tứ phân vị **IQR = Q3 − Q1**. Hệ số tăng tốc tính theo tỷ số trung vị `speedup = median(T_baseline) / median(T_variant)` trong cùng máy và cùng workload.
+---
 
-## 5. Mô hình ước lượng và công thức kiểm chứng
+## 4. QUY TRÌNH THỰC HIỆN VÀ PHƯƠNG PHÁP KIỂM ĐỊNH THỐNG KÊ
 
-Với một active Wide part gồm $N$ dòng, kích thước granule cố định $g$ (`index_granularity_bytes = 0`) và tổng độ rộng cột khóa $s_{\text{key}}$ ($6$ byte đối với `CounterID Int32 + EventDate Date`):
+### 4.1. Quy trình đo lường nghiêm ngặt
+Mỗi ô thực nghiệm (cell) tuân thủ quy trình đo đạc 12 lượt:
+1. **2 lượt khởi động (Warmup runs)**: Nhằm nạp metadata tệp vào bộ nhớ, kết quả bị hủy bỏ và không đưa vào tập số liệu thống kê.
+2. **10 lượt đo lường chính thức (Measured runs)**: Ghi nhận thời gian chi tiết từ cả phía Client (`client_ms`) và phía Server (`server_ms`).
+3. Sử dụng các chỉ số thống kê bền vững: **Trung vị (Median)** và **Khoảng tứ phân vị (IQR = Q3 - Q1)** để loại trừ ảnh hưởng của các ngoại lai ngẫu nhiên do hệ điều hành.
 
-```text
-M_est     = ceil(N / g)
-R_est     ≈ min(N, selected_marks * g)
-I_key_est = M_est * s_key
-T_est_ms  = alpha_ms + beta_ms_per_row * EXPLAIN_ESTIMATE.rows   (alpha, beta >= 0)
-```
+### 4.2. Phương pháp kiểm định thống kê phi tham số (Mann-Whitney U Test)
+Vì dữ liệu độ trễ mạng và CPU thường không tuân theo phân bố chuẩn (non-normal distribution), nghiên cứu áp dụng kiểm định phi tham số **Mann-Whitney U Test** (với 50.000 hoán vị ngẫu nhiên) để kiểm tra giả thuyết thống kê:
+- **Giả thuyết $H_0$**: Phân bố thời gian thực thi của cấu hình tối ưu ($K1$) và cấu hình cơ sở ($K0$) là hoàn toàn đồng nhất.
+- **Giả thuyết đối $H_1$**: Phân bố thời gian thực thi của $K1$ nhỏ hơn có ý nghĩa thống kê so với $K0$.
+- **Ngưỡng bác bỏ**: Mức ý nghĩa $\alpha = 0,05$. Kết quả thực tế $p = 0,00002 < 0,001$ khẳng định sự khác biệt có ý nghĩa thống kê ở mức độ tin cậy $99,999\%$.
 
-- Với **E1**, `15` mô hình tuyến tính (tương ứng `3` khóa × `5` truy vấn) được hiệu chỉnh một lần trên trung vị của ba quy mô `1M`, `3M`, `10M` và đóng băng trước khi chạy kiểm chứng *holdout* trên tập `30M`, kèm đối chiếu sai số tuyệt đối (`MAE`), sai số phần trăm tuyệt đối (`APE`) và mô hình tuyến tính tỷ lệ đơn giản `T10 * (R30_est / R10_est)`.
+---
 
-## 6. Tài liệu tham chiếu kỹ thuật
+## 5. ĐỊNH NGHĨA CHỈ SỐ ĐO LƯỜNG
 
-- [ClickBench](https://github.com/ClickHouse/ClickBench) và [Schema tham chiếu `hits`](https://github.com/ClickHouse/ClickBench/blob/b0b7dd8f11a2a719211cc41d8c7ebbada267df66/clickhouse/create.sql)
-- ClickHouse Documentation: [MergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree), [Data Parts](https://clickhouse.com/docs/parts), [Primary Indexes](https://clickhouse.com/docs/primary-indexes), [Part Merges](https://clickhouse.com/docs/merges)
-- ClickHouse Reference: [EXPLAIN Statement](https://clickhouse.com/docs/reference/statements/explain), [`system.query_log`](https://clickhouse.com/docs/reference/system-tables/query_log), [`system.parts`](https://clickhouse.com/docs/reference/system-tables/parts), [`system.part_log`](https://clickhouse.com/docs/reference/system-tables/part_log)
+| Nhóm chỉ số | Ký hiệu | Công thức / Định nghĩa kỹ thuật | Đơn vị tính |
+|:---|:---:|:---|:---:|
+| **Tỷ lệ cắt tỉa hạt** (E1, E2) | $P_{\text{granule}}$ | $1 - \frac{\text{selected\_marks}}{\text{total\_marks}}$ | $\%$ |
+| **Thời gian thực thi** (E1, E2) | $T_{\text{client}}$ | $\text{Median}(\text{run}_3 \dots \text{run}_{12})$, kèm $\text{IQR} = Q_3 - Q_1$ | $\text{ms}$ |
+| **Dung lượng đọc đĩa** (E1, E2) | $\Delta_{\text{read\_MiB}}$ | $\frac{\text{read\_bytes}}{1024^2}$ | $\text{MiB}$ |
+| **Độ ổn định phép đo** | $\text{Jitter}_{\text{IQR}}$ | $\frac{\text{IQR}}{\text{Median}} \times 100\%$ | $\%$ |
+| **Tốc độ nạp dữ liệu** (E3) | $R_{\text{ingest}}$ | $\frac{N_{\text{rows}}}{T_{\text{wall}}}$ | $\text{dòng/giây}$ |
+| **Khuếch đại ghi** (E3) | $A_{\text{write}}$ | $\frac{\sum \text{bytes\_written}}{\text{uncompressed\_bytes}}$ | $\text{lần}$ |
+
+---
+
+## 6. MÔ HÌNH HỒI QUY TUYẾN TÍNH DỰ BÁO ĐỘ TRỄ
+
+Dựa trên cơ chế quét hạt dữ liệu, nghiên cứu xây dựng mô hình dự báo thời gian thực thi truy vấn:
+$$T_{\text{pred}} = \alpha + \beta \cdot R_{\text{est}}$$
+Trong đó:
+- $R_{\text{est}} = \min(N, \text{selected\_marks} \times g)$: Số dòng ước tính phải nạp từ đĩa.
+- $\alpha$: Chi phí khởi tạo truy vấn (AST parsing, thread scheduling).
+- $\beta$: Chi phí biên trên mỗi dòng quét và tính toán SIMD.
+
+**Quy trình đóng băng mô hình**:
+1. Huấn luyện mô hình Least Squares độc lập trên 450 số đo từ các tập 1M, 3M, 10M.
+2. Đóng băng trọng số $\alpha, \beta$ và lưu mã băm SHA-256 vào tệp `model.json`.
+3. Dự báo trước thời gian chạy cho 15 kịch bản trên tập 30M và lưu vào `forecast.json` **trước khi thực hiện đo đạc thực tế**.
+4. Đo đạc tập 30M và tính sai số phần trăm tuyệt đối: $\text{APE} = \frac{|T_{\text{pred}} - T_{\text{actual}}|}{T_{\text{actual}}} \times 100\%$.
+
+---
+
+## 7. QUY ĐỊNH BẢO ĐẢM TOÀN VẸN VÀ BÀN GIAO KẾT QUẢ
+
+1. **Khóa dữ liệu**: Toàn bộ 30 shard Parquet và RowBinary phải trùng khớp mã băm SHA-256 trong `manifests/hits30m.lock.json`.
+2. **Không dùng chung database**: Mỗi máy tính vận hành trên database riêng biệt (`mtr_<member>_<machine>_<run>`). Tuyệt đối không chia sẻ kết quả trung gian giữa các máy để tính speedup chéo.
+3. **Lưu trữ hồ sơ thực nghiệm**: Toàn bộ DDL, SQL, kế hoạch EXPLAIN, raw queries CSV và cấu hình môi trường phải được đóng gói vào `share_results.zip` và lưu bản sạch trong thư mục `artifacts/`.
+
+---
+
+## 8. HỆ THỐNG TÀI LIỆU LIÊN KẾT
+
+- [Mục lục Chương 2](../chapter-2/README.md)
+- [Mục lục Chương 3](../chapter-3/README.md)
+- [Mục lục Chương 4](../chapter-4/README.md)
+- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)

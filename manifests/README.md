@@ -1,9 +1,42 @@
-# Bản kê dữ liệu và khóa kiểm toàn vẹn (`manifests/`)
+# QUẢN LÝ MANIFEST VÀ KHÓA TOÀN VẸN DỮ LIỆU (DATA MANIFESTS)
 
-Thư mục này lưu các tệp kiểm toán dữ liệu đầu vào và mã băm SHA-256 dùng chung cho `30` phân đoạn ClickBench `hits` (`30.000.000` dòng, `12` cột, `44` byte/dòng ở định dạng `RowBinary`):
+> **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
+> **Đề tài**: Kiến trúc Lưu trữ MergeTree trong ClickHouse  
+> **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)
 
-- [`hits30m.sources.json`](hits30m.sources.json): Danh sách URL, kích thước, số dòng và SHA-256 của `30` tệp Parquet gốc.
-- [`hits30m.schema-audit.json`](hits30m.schema-audit.json) & [`hits30m.e3.schema-audit.json`](hits30m.e3.schema-audit.json): Kết quả kiểm tra kiểu dữ liệu `12` cột, biên giá trị và fingerprint nguồn–đích.
-- [`hits30m.sampling-audit.json`](hits30m.sampling-audit.json): Kiểm chứng phân mẫu hệ thống lồng nhau (`1M`, `3M`, `10M`, `30M`) theo quy tắc `ordinal mod 30`.
-- [`hits30m.profile.json`](hits30m.profile.json) & [`hits30m.e3.profile.json`](hits30m.e3.profile.json): Thống kê phân bố `EventDate`, `CounterID`, `RegionID` và đáp án đối chứng.
-- [`hits30m.lock.json`](hits30m.lock.json) & [`hits30m.e3.lock.json`](hits30m.e3.lock.json): Tệp khóa SHA-256 cố định thứ tự shard và tệp `RowBinary` giữa các máy thực nghiệm.
+---
+
+## 1. MỤC TIÊU VÀ Ý NGHĨA
+
+Thư mục `manifests/` chứa các tệp kê khai siêu dữ liệu (metadata), mã băm kiểm tra tính toàn vẹn (SHA-256) và kết quả kiểm định phân bố thống kê của tập dữ liệu 30 triệu dòng ClickBench hits (`30.000.000` dòng, `12` cột định kiểu cố định, `44` byte/dòng ở định dạng `RowBinary`). Cơ chế này đảm bảo tính tái lập khoa học 100% giữa ba máy tính của ba thành viên và ngăn ngừa hiện tượng sai lệch dữ liệu.
+
+---
+
+## 2. DANH MỤC CÁC TỆP MANIFEST CHUẨN HÓA
+
+### 2.1. `hits30m.lock.json` & `hits30m.e3.lock.json`
+- **Vai trò**: Tệp khóa toàn vẹn (Integrity Lock Manifest).
+- **Nội dung**: Bảng ánh xạ mã băm SHA-256 của toàn bộ 30 tệp Parquet gốc tải về từ S3 và 30 tệp RowBinary tương ứng (44 byte/dòng), cố định thứ tự shard và tệp giữa các máy thực nghiệm.
+- **Cơ chế xác thực**:
+  ```bash
+  python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
+  ```
+  Script tự động đối chiếu mã băm từng tệp trên đĩa với tệp khóa. Nếu phát hiện bất kỳ sự sai khác nào, quy trình nạp sẽ bị dừng ngay lập tức.
+
+### 2.2. `hits30m.profile.json` & `hits30m.e3.profile.json`
+- **Vai trò**: Hồ sơ phân bố giá trị thống kê của tập 30M và đáp án đối chứng.
+- **Nội dung**:
+  - Phân bố chuỗi thời gian: Thống kê số lượng dòng theo từng ngày trong tháng 7/2013.
+  - Phân bố tần suất `CounterID`: Xác định các website có mật độ truy cập cao (heavy-tailed) làm căn cứ lựa chọn tham số lọc cho các truy vấn $W1$ (`CounterID = 3258`).
+  - Phân bố khu vực `RegionID`: Xác định mã vùng phổ biến làm biến kiểm soát tiêu cực $W4$ (`RegionID = 225`).
+
+### 2.3. `hits30m.sampling-audit.json`
+- **Vai trò**: Biên bản kiểm định tính toàn vẹn của phương pháp lấy mẫu hệ thống (Systematic Sampling Modulo 30).
+- **Nội dung**: Kiểm tra và xác nhận tính lồng nhau nghiêm ngặt ($1M \subset 3M \subset 10M \subset 30M$) theo quy tắc `ordinal mod 30`, chứng minh không có bản ghi nào bị trùng lặp hoặc mất mát trên cả 30 shard.
+
+### 2.4. `hits30m.schema-audit.json` & `hits30m.e3.schema-audit.json`
+- **Vai trò**: Báo cáo thẩm định schema và kiểu dữ liệu.
+- **Nội dung**: Xác nhận độ rộng vật lý của 12 cột số/ngày/giờ đạt đúng chuẩn 44 byte/hàng trong định dạng RowBinary, kiểm tra biên giá trị và fingerprint nguồn–đích, loại trừ hoàn toàn chi phí overhead của kiểu chuỗi (String) hoặc mảng mặt nạ Nullable.
+
+### 2.5. `hits30m.sources.json`
+- **Vai trò**: Danh mục nguồn gốc, URL, kích thước, số dòng và SHA-256 của 30 tệp Parquet gốc tải trực tiếp từ kho lưu trữ chính thức của ClickHouse (AWS Athena partitioned datasets).
