@@ -1,7 +1,7 @@
 # Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL
 
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — Mã lớp học phần: INT3202_I  
-> **Giảng viên hướng dẫn**: ThS. Nguyễn Thị Cẩm Vân  
+> **Giảng viên hướng dẫn**: TS. Nguyễn Thị Cẩm Vân  
 > **Nhóm thực hiện**: Nhóm 8 (INT3202_I_GROUP_8)  
 > **Thành viên nhóm**:  
 > - **Võ Anh Tài** — Mã sinh viên: `24020303` — Phân công: Batch Ingestion, Cơ chế Background Merges (E3), Thiết kế & Triển khai PoC Clickstream 10.000 eps (Chương 5), Đo lường tài nguyên PostgreSQL (Chương 4)  

@@ -734,7 +734,7 @@ def compile_latex():
                 
                 <div class="cover-meta-box">
                     <div class="meta-row"><strong>Lớp học phần:</strong> INT3202_I (Hệ quản trị Cơ sở dữ liệu &mdash; DBMS)</div>
-                    <div class="meta-row"><strong>Giảng viên hướng dẫn:</strong> ThS. Nguyễn Thị Cẩm Vân</div>
+                    <div class="meta-row"><strong>Giảng viên hướng dẫn:</strong> TS. Nguyễn Thị Cẩm Vân</div>
                     <div class="meta-row"><strong>Nhóm thực hiện:</strong> INT3202_I_GROUP_8 (Hà &mdash; Tuấn &mdash; Tài)</div>
                 </div>
                 
