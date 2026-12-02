@@ -8,7 +8,7 @@
 > - **Võ Hoài Anh Tuấn** — Mã sinh viên: `24020348` — Phân công: Quản trị Dữ liệu ClickBench 30 Shard, Khảo sát Độ mịn Granule & Bộ nhớ Chỉ mục (E2), Thẩm định Manifest & Chuẩn IEEE, Đối chiếu PostgreSQL (Chương 4)  
 > - **Nguyễn Thị Ngọc Hà** — Mã sinh viên: `24020115` — Phân công: Sorting Key & Cắt tỉa Granule (E1), Mô hình Chi phí Hồi quy Tuyến tính OLS, Đối chứng Đa Hệ quản trị PostgreSQL 18.6 & DuckDB 2.0.1 (Chương 3–4), Tổng hợp Báo cáo  
 > **Báo cáo nghiên cứu khoa học hoàn chỉnh**: Phiên bản chính thức `[dbms] final 5` (54 trang LaTeX, 38 bảng số liệu, 14 biểu đồ chuẩn khoa học)  
-> **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/clickhouse-mergetree-study](https://github.com/w1ndS0ng/clickhouse-mergetree-study)  
+> **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
 > **Tài liệu báo cáo**: [Bản xem trước trực quan (HTML)](report/preview.html) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf)
 
 ---
@@ -106,8 +106,8 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 ### 1. Chuẩn bị Môi trường và Cấu hình
 ```bash
 # Clone kho lưu trữ chính thức
-git clone https://github.com/w1ndS0ng/clickhouse-mergetree-study.git
-cd clickhouse-mergetree-study
+git clone https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo.git
+cd INT3202_I_GROUP_8_ClickHouseRepo
 
 # Thiết lập môi trường Python ảo
 python3 -m venv .venv
@@ -183,7 +183,7 @@ python3 scripts/plot_figures_ch3_ch5.py
 ## 📊 CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```
-clickhouse-mergetree-study/
+INT3202_I_GROUP_8_ClickHouseRepo/
 ├── .github/workflows/          # CI pipeline kiểm tra cú pháp và unit tests
 ├── configs/                    # protocol.json, protocol.e3.v2.json, protocol_ver1_ha.json, comparison.json, client.example.xml, members/, server/
 ├── chapter-2/                  # Mã kiểm chứng và kết quả đo lý thuyết cơ chế MergeTree (2.3, 2.4)
