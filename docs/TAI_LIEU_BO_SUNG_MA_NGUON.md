@@ -20,7 +20,7 @@ Bộ mã nguồn của nghiên cứu được thiết kế với triết lý:
 ## 2. CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```
-clickhouse-mergetree-study/
+INT3202_I_GROUP_8_ClickHouseRepo/
 ├── .github/workflows/          # CI/CD tự động kiểm tra code style và unit tests
 │   └── check.yml
 ├── configs/                    # Cấu hình thực nghiệm và file kết nối mẫu
@@ -65,8 +65,8 @@ clickhouse-mergetree-study/
 │   └── fig*.png                # Hệ thống 15 hình và biểu đồ khoa học
 ├── results/                    # Dữ liệu thô thu thập từ các lần chạy benchmark
 │   └── ha/laptop1/main01/      # Kết quả chi tiết lượt chạy chính của thành viên Hà
-├── artifacts/                  # Kết quả đã được kiểm định chính thức
-│   ├── ha/laptop1/main01/      # Hồ sơ thực nghiệm E1 đóng băng
+├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo chapter-3/ và chapter-4/)
+│   ├── README.md
 │   └── addons/laptop1/         # Kết quả thực nghiệm mở rộng
 │       ├── duckdb_vs_clickhouse.json   # Đo đạc đối chứng DuckDB 2.0.1
 │       ├── mergetree_features.json     # Skipping indexes, Projections, Spill

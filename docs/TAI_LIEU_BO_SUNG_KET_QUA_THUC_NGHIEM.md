@@ -83,7 +83,7 @@ Thực nghiệm E1 đánh giá sự tương tác giữa ba biến thể cấu tr
 
 Thực nghiệm E2 thực hiện trên máy `wsl_xeon` nhằm khảo sát ba cấu hình độ mịn hạt dữ liệu: $g = 2048$, $g = 8192$ (mặc định), và $g = 32768$ trên bảng 30 triệu dòng có khóa $K1$.
 
-### 3.1. Bảng số liệu tài nguyên chỉ mục, marks và dung lượng đĩa (Bảng 3.4 trong báo cáo)
+### 3.1. Bảng số liệu tài nguyên chỉ mục, marks và dung lượng đĩa (Bảng 3.8 trong báo cáo)
 
 | Độ mịn ($g$) | Số lượng Marks thực tế | Bộ nhớ RAM `primary_key_bytes_in_memory` | Dung lượng Marks trên đĩa (`marks_bytes`) | Dữ liệu nén / Toàn bảng (MiB) | Thời gian nạp ($T_{ACK}$) / OPTIMIZE FINAL |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -91,7 +91,7 @@ Thực nghiệm E2 thực hiện trên máy `wsl_xeon` nhằm khảo sát ba c�
 | **$g = 8.192$** | 3.663 marks | **21.978 B** (21,5 KiB) | 103.008 B (100,6 KiB) | 498,10 / 498,20 MiB | 14,384 s / 7.514,7 ms |
 | **$g = 32.768$** | 916 marks | **5.496 B** (5,4 KiB) | 33.161 B (32,4 KiB) | 488,36 / 488,40 MiB (−2,0%) | 14,872 s / 7.245,1 ms |
 
-### 3.2. Hiệu năng truy vấn tương ứng (`client_ms` trung vị, $n = 10$ lượt/tổ hợp)
+### 3.2. Hiệu năng truy vấn tương ứng (`client_ms` trung vị, $n = 10$ lượt/tổ hợp, Bảng 3.7 trong báo cáo)
 
 | Workload | Độ mịn ($g$) | Số dòng quét thực tế (`read_rows`) | Số Marks chọn / Tổng (Pruning) | Trung vị `client_ms` (IQR) |
 |:---|:---:|:---:|:---:|:---:|
@@ -119,7 +119,7 @@ Thực nghiệm E2 thực hiện trên máy `wsl_xeon` nhằm khảo sát ba c�
 
 Thực nghiệm E3 thực hiện trên máy `laptop_i5` (5,65 GiB RAM WSL2, `fsync_after_insert = 1`) qua 3 đợt $\times$ 3 vòng = **27 lượt nạp** ($n = 9$ lượt/cỡ lô) cho 30 triệu dòng ở 3 kích cỡ lô: 10.000, 100.000 và 1.000.000 dòng/lệnh dưới cơ chế hợp nhất nền tự nhiên.
 
-### 4.1. Bảng số liệu chi tiết quá trình nạp và merge (Bảng 3.5 trong báo cáo)
+### 4.1. Bảng số liệu chi tiết quá trình nạp và merge (Bảng 3.9 trong báo cáo)
 
 | Kích cỡ lô nạp (Batch Size) | Số lệnh INSERT (`NewPart`) | Thời gian nạp $T_{ACK}$ TB ± SD (Med, s) | Số Parts (ACK $\to$ ổn định) | TB số lượt `MergeParts` | Tổng $\Sigma\text{dur}$ Merge (s) | Hệ số đọc lặp $\Sigma r / N$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -135,7 +135,7 @@ Thực nghiệm E3 thực hiện trên máy `laptop_i5` (5,65 GiB RAM WSL2, `fsy
 
 ## 5. MÔ HÌNH HỒI QUY TUYẾN TÍNH VÀ KIỂM CHỨNG TRÊN TẬP HOLDOUT 30M
 
-Mô hình ước lượng pha đọc $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ (dựa trên dòng quét dự kiến từ `EXPLAIN ESTIMATE`) được hiệu chỉnh trên các tập 1M, 3M, 10M và đóng băng trước khi đánh giá holdout trên 15 kịch bản 30M (Bảng 3.6 trong báo cáo).
+Mô hình ước lượng pha đọc $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ (dựa trên dòng quét dự kiến từ `EXPLAIN ESTIMATE`) được hiệu chỉnh trên các tập 1M, 3M, 10M và đóng băng trước khi đánh giá holdout trên 15 kịch bản 30M (Bảng 3.10 trong báo cáo).
 
 ### Bảng kiểm chứng dự báo trên tập holdout 30M thực tế
 

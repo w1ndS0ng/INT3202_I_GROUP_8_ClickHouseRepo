@@ -11,6 +11,17 @@ def extract_braced_arg(text, macro_name, start_idx=0):
     pos = idx + len(prefix)
     while pos < len(text) and text[pos] in ' \t\n\r':
         pos += 1
+    if pos < len(text) and text[pos] == '[':
+        opt_depth = 1
+        pos += 1
+        while pos < len(text) and opt_depth > 0:
+            if text[pos] == '[':
+                opt_depth += 1
+            elif text[pos] == ']':
+                opt_depth -= 1
+            pos += 1
+        while pos < len(text) and text[pos] in ' \t\n\r':
+            pos += 1
     if pos >= len(text) or text[pos] != '{':
         return "", -1, -1
     depth = 1

@@ -1,7 +1,7 @@
 # Hướng dẫn Biên dịch Báo cáo LaTeX
 
 Thư mục này chứa toàn bộ tài liệu báo cáo nghiên cứu học thuật của nhóm, bao gồm mã nguồn LaTeX `main.tex`, bản xem trước HTML `preview.html` và bản báo cáo PDF chính thức:
-- **Tệp báo cáo chính thức**: `Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf` (55 trang, 36 bảng số liệu, 15 hình và biểu đồ khoa học).
+- **Tệp báo cáo chính thức**: `Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf` (55 trang, 35 bảng số liệu, 15 hình và biểu đồ khoa học).
 - **Định dạng chuẩn UET**: Khổ A4 (Trái 30mm, Phải 20mm, Trên 20mm, Dưới 20mm), giãn dòng 1.15.
 - **Cấu trúc nội dung**: 5 chương toàn diện (Chương 1: Giới thiệu & Bối cảnh Clickstream; Chương 2: Giải phẫu Kiến trúc MergeTree; Chương 3: Thiết kế Thực nghiệm & Kết quả Đo lường ClickHouse E1–E3; Chương 4: Đánh giá Đối chứng Đa Hệ quản trị PostgreSQL & DuckDB; Chương 5: Case Study & Khuyến nghị Kiến trúc PoC 10.000 eps).
 

@@ -97,7 +97,7 @@ Trong đó:
 
 1. **Khóa dữ liệu**: Toàn bộ 30 shard Parquet và RowBinary phải trùng khớp mã băm SHA-256 trong `manifests/hits30m.lock.json`.
 2. **Không dùng chung database**: Mỗi máy tính vận hành trên database riêng biệt (`mtr_<member>_<machine>_<run>`). Tuyệt đối không chia sẻ kết quả trung gian giữa các máy để tính speedup chéo.
-3. **Lưu trữ hồ sơ thực nghiệm**: Toàn bộ DDL, SQL, kế hoạch EXPLAIN, raw queries CSV và cấu hình môi trường phải được đóng gói vào `share_results.zip` và lưu bản sạch trong thư mục `artifacts/`.
+3. **Lưu trữ hồ sơ thực nghiệm**: Toàn bộ DDL, SQL, kế hoạch EXPLAIN, raw queries CSV và cấu hình môi trường phải được lưu trữ bản sạch kèm mã băm SHA-256 theo từng tiểu mục trong `chapter-2/`..`chapter-5/` và thư mục `artifacts/addons/`.
 
 ---
 

@@ -11,7 +11,7 @@
 Thư mục `artifacts/` chứa hồ sơ các thực nghiệm mở rộng (`artifacts/addons/`) đã được kiểm tra và đối chiếu trước khi đưa vào Báo cáo Khoa học ([`report/main.tex`](../report/main.tex) và bản PDF chính thức trong [`report/`](../report/README.md)). Các kết quả chính thức của E1–E3 và đối chứng PostgreSQL được tổ chức trực tiếp theo từng mục trong [`../chapter-3/`](../chapter-3/README.md) (`3.3`, `3.4`, `3.5`, `3.6`) và [`../chapter-4/`](../chapter-4/README.md).
 - Mọi số liệu trong thư mục này đều có nguồn gốc từ các lượt chạy benchmark thực tế trên hệ thống.
 - Tuyệt đối không commit các kết quả chạy thử (smoke test) hoặc dữ liệu synthetic vào thư mục artifacts.
-- Các tệp kết quả thô có dung lượng quá lớn được nén vào `share_results.zip` và quản lý tại bản phát hành GitHub Release.
+- Toàn bộ hồ sơ đo đạc chính thức theo từng tiểu mục được lưu trực tiếp kèm khóa kiểm chứng `files.sha256.json` trong `chapter-2/`..`chapter-5/`, còn các tệp dữ liệu nhị phân thô kích thước lớn (`data/`, `results/`) được loại trừ qua `.gitignore` và tái lập qua `scripts/study.py`.
 
 ---
 

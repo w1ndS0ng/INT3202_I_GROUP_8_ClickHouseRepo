@@ -29,7 +29,7 @@ Mở terminal Ubuntu trên WSL2 (hoặc Linux Server), kích hoạt môi trườ
 
 ```bash
 # Di chuyển vào thư mục dự án
-cd /path/to/clickhouse-mergetree-study
+cd /path/to/INT3202_I_GROUP_8_ClickHouseRepo
 
 # Kích hoạt môi trường Python ảo
 source .venv/bin/activate
