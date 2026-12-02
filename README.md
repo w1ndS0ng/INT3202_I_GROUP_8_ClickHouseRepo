@@ -8,7 +8,7 @@
 > - **Võ Hoài Anh Tuấn** — Mã sinh viên: `24020348` — Phân công: Quản trị Dữ liệu ClickBench 30 Shard, Khảo sát Độ mịn Granule & Bộ nhớ Chỉ mục (E2), Thẩm định Manifest & Chuẩn IEEE, Đối chiếu PostgreSQL (Chương 4)  
 > - **Nguyễn Thị Ngọc Hà** — Mã sinh viên: `24020115` — Phân công: Sorting Key & Cắt tỉa Granule (E1), Mô hình Chi phí Hồi quy Tuyến tính OLS, Đối chứng Đa Hệ quản trị PostgreSQL 18.6 & DuckDB 2.0.1 (Chương 3–4), Tổng hợp Báo cáo  
 > **Báo cáo nghiên cứu khoa học hoàn chỉnh**: Phiên bản chính thức `[dbms] final 5` (54 trang LaTeX, 38 bảng số liệu, 14 biểu đồ chuẩn khoa học)  
-> **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
+> **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/clickhouse-mergetree-study](https://github.com/w1ndS0ng/clickhouse-mergetree-study)  
 > **Tài liệu báo cáo**: [Bản xem trước trực quan (HTML)](report/preview.html) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf)
 
 ---
@@ -46,12 +46,12 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 
 | Thực nghiệm | Vấn đề khoa học nghiên cứu | Phát hiện định lượng cốt lõi | Ý nghĩa thực tiễn kỹ thuật |
 |---|---|---|---|
-| **E1: Sorting Key** | Thứ tự cột trong khóa `ORDER BY` và hiệu quả cắt tỉa granule | Khóa tối ưu $K1 = (\text{CounterID}, \text{EventDate})$ cắt tỉa **99,84%** granule, tăng tốc truy vấn **7,76×** (từ 26,94 ms xuống 3,47 ms). Chỉ mục thưa trong RAM chỉ tốn **21 KiB**. | Luôn đặt cột có độ chọn lọc cao (high-cardinality equality) lên đầu khóa sắp xếp. |
-| **E2: Index Granularity** | Đánh đổi giữa độ mịn granule $g$, kích thước chỉ mục và độ trễ đọc | $g = 2048$ tăng 4× bộ nhớ chỉ mục (85 KiB) nhưng không giảm độ trễ; $g = 32768$ tối ưu cho full scan (21,15 ms); $g = 8192$ là điểm cân bằng vàng. | Cấu hình $g = 8192$ là mặc định tối ưu; chỉ tăng $g$ với các bảng chuyên quét khối lượng lớn. |
-| **E3: Batch Ingestion** | Tác động của kích thước lô nạp tới cơ chế hợp nhất nền (*Background Merges*) | Lô 1M nhanh gấp **3,19×** so với lô 10k (35,2 s vs 112,4 s), triệt tiêu **2.842 lượt merge nền** và giảm hệ số khuếch đại ghi từ **2,84×** xuống **1,02×**. | Tuyệt đối tránh chèn đơn dòng hoặc micro-batch nhỏ; duy trì lô nạp tối thiểu $\ge 100.000$ dòng. |
-| **Mô hình OLS** | Dự báo độ trễ truy vấn dựa trên hàm chi phí nạp hạt dữ liệu | Mô hình $T_{\text{pred}} = \alpha + \beta \cdot R_{\text{est}}$ đạt $R^2 = 0,962$; sai số phần trăm tuyệt đối trung bình (**MAPE**) trên tập kiểm chứng 30M chỉ **7,64%** (nhỏ nhất **1,3%**). | Cho phép xây dựng bộ tối ưu hóa chi phí (Cost-based Optimizer) chính xác cao cho ClickHouse. |
-| **Đối chứng PostgreSQL** | So sánh trực diện kiến trúc hướng cột và hàng trên OLAP | ClickHouse vượt trội hơn PostgreSQL từ **13,42×** (truy vấn lọc có chỉ mục) đến **36,00×** (truy vấn quét phân tích rộng); dung lượng nén nhỏ hơn **4,28×** (498 MiB vs 2.130 MiB). | ClickHouse là giải pháp chuyên biệt vượt trội cho lưu trữ và phân tích luồng sự kiện lớn. |
-| **PoC Clickstream (Ch.5)** | Ứng dụng MergeTree/ReplacingMergeTree cho luồng 10.000 eps | Thu gọn dữ liệu **600×** (từ 36M dòng xuống 60.000 dòng state), độ trễ truy vấn Dashboard **< 4,5 ms** với 16 luồng đọc đồng thời. | Hiện thực hóa kiến trúc Lambda/Kappa phân tích clickstream thời gian thực với chi phí tối ưu. |
+| **E1: Sorting Key** | Thứ tự cột trong khóa `ORDER BY` và hiệu quả cắt tỉa granule | Khóa tối ưu $K1 = (\text{CounterID}, \text{EventDate})$ cắt tỉa **99,84%** granule, tăng tốc `W1` **7,76×** (`26,94 ms → 3,47 ms`); $K2 = (\text{EventDate}, \text{CounterID})$ tăng tốc `W2` **1,86×** (`28,83 ms → 15,47 ms`); `primary.idx` trong RAM chỉ tốn **21,5 KiB** (`21.978 B`). | Luôn đặt cột lọc chọn lọc cao lên đầu khóa theo tải truy vấn chủ đạo. |
+| **E2: Index Granularity** | Đánh đổi giữa độ mịn granule $g$, kích thước chỉ mục và độ trễ đọc | $g = 2.048$ tăng `4×` RAM chỉ mục (**85,8 KiB**) nhưng **15/15** cặp kiểm định Mann–Whitney U đều cho $p \in [0{,}121;\, 1{,}000] > 0{,}05$ (chưa khác biệt độ trễ trên RAM ấm); $g = 32.768$ chỉ giảm **2,0%** đĩa (`498,10 → 488,36 MiB`, `W0 = 33,45 ms`) nhưng tăng `read_rows` **17–100%**; $g = 8.192$ là điểm cân bằng cho bảng hẹp `44 B/dòng`. | Giữ mặc định $g = 8.192$ cho bảng hẹp; chỉ hạ $g$ khi cột rộng nhiều KiB/dòng. |
+| **E3: Batch Ingestion** | Tác động của kích thước lô nạp tới cơ chế hợp nhất nền (*Background Merges*) | Lô `1M` giảm $T_{\text{ACK}}$ trung bình **3,48×** (`98,51 s` vs `343,07 s`, `−71,3%`), tăng tốc độ nạp trung bình **4,44×** (`410.617` dòng/s), giảm số lượt merge nền từ **605 xuống 5** và hệ số đọc lặp $\Sigma r / N$ từ **4,517 xuống 1,000**. | Tránh chèn lô nhỏ lẻ khi nạp ngoại tuyến; gom lô lớn hoặc dùng Streaming MV. |
+| **Mô hình dự báo & mở rộng (3.6)** | Dự báo độ trễ `SELECT` từ `EXPLAIN ESTIMATE` và ngoại suy pha nạp | Mô hình tuyến tính $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ trên holdout 30M (15 ca) đạt **MAE = 1,88 ms**, trung vị APE **7,38%**; ngược lại ngoại suy tuyến tính pha nạp E3 có **MAPE = 46,27%** do bản chất phi tuyến của merge nền và `fsync`. | Đọc `SELECT` dễ dự báo bằng ước lượng dòng đọc; pha nạp cần đo thực ở quy mô đích. |
+| **Đối chứng PostgreSQL (Ch. 4)** | So sánh trực diện kiến trúc hướng cột và hàng trên OLAP | ClickHouse `CH1` nhanh hơn `PG2 (B-tree)` từ **13,4×** (`W4`) đến **36,0×** (`W0`) trên truy vấn quét rộng và gọn đĩa hơn **5,25×** (`498,20 MiB` vs `2.616,27 MiB`, tiết kiệm **80,96%**; **4,85×** so với Heap `PG0` `2.417,38 MiB`); riêng tra cứu điểm siêu hẹp `W3` (`4.012` dòng), `PG2` đạt **1,16 ms** nhanh hơn `CH1` (`5,56 ms`) **4,79×**. | Dùng kiến trúc lai: ClickHouse cho phân tích rộng, PostgreSQL B-tree cho ACID & tra cứu điểm. |
+| **PoC Clickstream (Ch. 5)** | Ứng dụng MergeTree/Aggregating/Replacing cho luồng 10.000 eps | Thu gọn dữ liệu **600×** (`36M → 60.000` dòng/giờ, `2,15 MiB` với `ORDER BY (page_id, minute)`), tinh chỉnh `g = 256` đạt `p50 = 12,13 ms`, **`p95 = 19,95 ms`** (`< 50 ms`) tại **16 luồng đọc đồng thời** (tắt cache), và giữ `p95 = 35,67 ms` ngay khi merge Wide Part `77,57 MiB`. | Phối hợp đúng `ORDER BY`, `g` theo độ rộng dòng và `Compact Part` để đạt SLO `< 50 ms`. |
 
 ---
 
@@ -76,11 +76,15 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
   - [Mục 3.5: Kết quả Thực nghiệm E3 — Kích thước Lô nạp và Background Merges](chapter-3/3.5.3/README.md)
   - [Mục 3.6: Mô hình Hồi quy Tuyến tính Dự báo Độ trễ OLS & Thí nghiệm Mở rộng](chapter-3/3.6.3/README.md)
 - [Mục lục Chương 4: Đánh giá Đối chứng Đa Hệ quản trị Cơ sở Dữ liệu](chapter-4/README.md)
-  - [Mục 4.1: Thiết lập Hệ thống Đối chứng ClickHouse vs PostgreSQL](chapter-4/4.1/README.md)
-  - [Mục 4.2: Phân tích Kế hoạch Thực thi EXPLAIN và Quét Chỉ mục](chapter-4/4.3.2/README.md)
-  - [Mục 4.3: So sánh Định lượng Độ trễ, Dung lượng và Tài nguyên](chapter-4/4.3.3/README.md)
-  - [Mục 4.4: Tổng hợp Đánh đổi Kiến trúc và Khuyến nghị](chapter-4/4.4/README.md)
-  - [Mục 4.6: Đối chứng Trực diện DuckDB 2.0.1 vs ClickHouse MergeTree](chapter-4/4.6/)
+  - [Mục 4.1: Cơ sở so sánh MergeTree và PostgreSQL (Heap, BRIN, B-tree)](chapter-4/4.1/README.md)
+  - [Mục 4.2: Thiết kế đối chứng CH0/CH1 – PG0/PG1/PG2 và chạy thử Pilot 1M](chapter-4/4.2/README.md)
+  - [Mục 4.3.1: Độ trễ truy vấn theo workload W0–W4](chapter-4/4.3.1/README.md)
+  - [Mục 4.3.2: Kế hoạch thực thi EXPLAIN, granule pruning và heap blocks](chapter-4/4.3.2/README.md)
+  - [Mục 4.3.3: Dung lượng dữ liệu và chỉ mục](chapter-4/4.3.3/README.md)
+  - [Mục 4.3.4: Chi phí nạp, tạo chỉ mục và chuẩn bị](chapter-4/4.3.4/README.md)
+  - [Mục 4.4: Phân tích đánh đổi tốc độ, dung lượng và chuẩn bị](chapter-4/4.4/README.md)
+  - [Mục 4.5: Kết luận đối chiếu theo workload và trả lời RQ5](chapter-4/4.5/README.md)
+  - [Mục 4.6: Đối chứng Trực diện DuckDB 2.0.1 vs ClickHouse MergeTree](chapter-4/4.6/README.md)
 - [Mục lục Chương 5: Case Study — Xử lý Clickstream Thời gian thực](chapter-5/README.md)
   - [Mục 5.2: Thiết kế Kiến trúc Luồng 3 Tầng](chapter-5/5.2/)
   - [Mục 5.3: Kiểm chứng PoC Compact → Wide Merge & ReplacingMergeTree FINAL](chapter-5/5.3/)
@@ -102,8 +106,8 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 ### 1. Chuẩn bị Môi trường và Cấu hình
 ```bash
 # Clone kho lưu trữ chính thức
-git clone https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo.git
-cd INT3202_I_GROUP_8_ClickHouseRepo
+git clone https://github.com/w1ndS0ng/clickhouse-mergetree-study.git
+cd clickhouse-mergetree-study
 
 # Thiết lập môi trường Python ảo
 python3 -m venv .venv
@@ -181,13 +185,13 @@ python3 scripts/plot_figures_ch3_ch5.py
 ```
 clickhouse-mergetree-study/
 ├── .github/workflows/          # CI pipeline kiểm tra cú pháp và unit tests
-├── configs/                    # protocol.json, protocol.e3.v2.json và comparison.json
-├── data/                       # Dữ liệu 30 shard và các tập mẫu 1M, 3M, 10M
-├── chapter-2/                  # Mã kiểm chứng và kết quả đo lý thuyết cơ chế MergeTree
-├── chapter-3/                  # Dữ liệu thực nghiệm chính E1, E2, E3 và mô hình OLS
-├── chapter-4/                  # Dữ liệu đối chứng đa hệ quản trị ClickHouse vs PostgreSQL vs DuckDB
-├── chapter-5/                  # Triển khai giải pháp thực tiễn: Clickstream thời gian thực và PoC
+├── configs/                    # protocol.json, protocol.e3.v2.json, protocol_ver1_ha.json, comparison.json, client.example.xml, members/, server/
+├── chapter-2/                  # Mã kiểm chứng và kết quả đo lý thuyết cơ chế MergeTree (2.3, 2.4)
+├── chapter-3/                  # Dữ liệu thực nghiệm chính E1, E2, E3, mô hình dự báo và thí nghiệm mở rộng (3.1–3.6.6)
+├── chapter-4/                  # Dữ liệu đối chứng đa hệ quản trị ClickHouse vs PostgreSQL vs DuckDB (4.1–4.6)
+├── chapter-5/                  # Triển khai giải pháp thực tiễn: Clickstream thời gian thực và PoC (5.2–5.4)
 ├── docs/                       # Toàn bộ hệ thống tài liệu bổ sung và hướng dẫn kỹ thuật
+│   ├── E3_RUN_20261117.md
 │   ├── TAI_LIEU_BO_SUNG_MA_NGUON.md
 │   ├── TAI_LIEU_BO_SUNG_DU_LIEU.md
 │   ├── TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md
@@ -197,11 +201,10 @@ clickhouse-mergetree-study/
 │   ├── VALIDATION.md
 │   └── figures/                # Biểu đồ kỹ thuật chất lượng cao (450 DPI)
 ├── manifests/                  # Khóa mã băm SHA-256, schema-audit, profile phân bố
-├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, HTML preview, figures, uet_logo.png
-├── results/                    # Dữ liệu đo đạc thực nghiệm thô từ 3 máy trạm
-├── artifacts/                  # Hồ sơ thực nghiệm chính thức và các thí nghiệm mở rộng
-│   ├── ha/laptop1/main01/      # Kết quả E1 chính thức
-│   └── addons/laptop1/         # Log JSON mở rộng: duckdb, features, ch5 compact/wide, ch5 poc clickstream
+├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, chapters/, tables/, preview.html, figures, uet_logo.png
+├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo từng mục trong chapter-3/ và chapter-4/)
+│   ├── README.md
+│   └── addons/laptop1/         # duckdb_vs_clickhouse.json, mergetree_features.json, ch5_compact_wide_final.json, ch5_poc_clickstream.json
 ├── scripts/                    # Điểm vào CLI và các kịch bản đo đạc chuyên sâu
 │   ├── study.py                # CLI chính điều phối thực nghiệm
 │   ├── compare_databases.py    # Benchmark đối chứng PostgreSQL
@@ -211,7 +214,11 @@ clickhouse-mergetree-study/
 │   ├── exp_ch5_poc_clickstream.py
 │   └── plot_figures_ch3_ch5.py
 ├── src/mtstudy/                # Thư viện lõi Python (common, dataset, runner, model, analysis, comparison)
-└── tests/                      # Bộ kiểm thử đơn vị test_core.py, test_comparison.py
+├── tests/                      # Bộ kiểm thử đơn vị test_core.py, test_comparison.py
+├── requirements.txt            # Thư viện Python lõi thực nghiệm ClickHouse
+├── requirements-comparison.txt # Thư viện bổ sung cho đối chứng PostgreSQL/DuckDB
+├── data/                       # (Tạo cục bộ khi tải 30 shard ClickBench, bị .gitignore)
+└── results/                    # (Tạo cục bộ khi chạy benchmark trên máy trạm, bị .gitignore)
 ```
 
 ---

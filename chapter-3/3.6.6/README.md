@@ -9,7 +9,7 @@
 ## Nội dung
 
 - **Scripts:**
-  - [`exp_mergetree_features.py`](scripts/exp_mergetree_features.py) *(đồng bộ với [`scripts/exp_mergetree_features.py`](../../../scripts/exp_mergetree_features.py))*
+  - [`exp_mergetree_features.py`](scripts/exp_mergetree_features.py) *(đồng bộ với [`scripts/exp_mergetree_features.py`](../../scripts/exp_mergetree_features.py))*
   - [`verify_3_6_6_mergetree_features.py`](scripts/verify_3_6_6_mergetree_features.py) *(kiểm tra toàn vẹn SHA-256 và in tóm tắt chỉ số thực đo)*
 - **Results:** **1 tệp** minh chứng ([`files.sha256.json`](results/files.sha256.json)):
   - [`mergetree_features_ver1.json`](results/mergetree_features_ver1.json) *(trích từ `origin/ha/sorting-key:artifacts/addons/laptop1/mergetree_features.json`, commit `3f6b6b8`)*

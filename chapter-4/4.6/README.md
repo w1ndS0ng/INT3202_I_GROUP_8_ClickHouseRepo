@@ -8,7 +8,7 @@
 ## Nội dung
 
 - **Scripts:**
-  - [`exp_duckdb_vs_clickhouse.py`](scripts/exp_duckdb_vs_clickhouse.py) *(đồng bộ với [`scripts/exp_duckdb_vs_clickhouse.py`](../../../scripts/exp_duckdb_vs_clickhouse.py))*
+  - [`exp_duckdb_vs_clickhouse.py`](scripts/exp_duckdb_vs_clickhouse.py) *(đồng bộ với [`scripts/exp_duckdb_vs_clickhouse.py`](../../scripts/exp_duckdb_vs_clickhouse.py))*
   - [`verify_4_6_duckdb_comparison.py`](scripts/verify_4_6_duckdb_comparison.py) *(kiểm tra toàn vẹn SHA-256 và in tóm tắt bảng so sánh)*
 - **Results:** **1 tệp** minh chứng ([`files.sha256.json`](results/files.sha256.json)):
   - [`duckdb_vs_clickhouse_ver1.json`](results/duckdb_vs_clickhouse_ver1.json) *(trích từ `origin/ha/sorting-key:artifacts/addons/laptop1/duckdb_vs_clickhouse.json`, commit `3f6b6b8`)*

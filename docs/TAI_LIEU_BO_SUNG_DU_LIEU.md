@@ -189,9 +189,9 @@ Dựa trên phân tích phân bố tại `manifests/hits30m.profile.json`, các 
 Tập dữ liệu chuẩn ClickBench 30 triệu dòng và luồng Clickstream mô phỏng 36 triệu sự kiện cung cấp một nền tảng thực nghiệm vững chắc, hoàn toàn khách quan và có thể kiểm chứng độc lập.
 
 Để tiếp tục theo dõi quy trình thực thi và các kết quả thu được, vui lòng xem:
-- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
-- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
-- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
-- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
-- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)
-- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](file:///D:/demo/clickhouse-mergetree-study/docs/START_HERE_VI.md)
+- [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](VALIDATION.md)
+- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](PROTOCOL_VI.md)
+- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](START_HERE_VI.md)

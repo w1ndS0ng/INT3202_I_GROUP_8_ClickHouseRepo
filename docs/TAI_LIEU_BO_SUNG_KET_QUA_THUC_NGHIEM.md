@@ -89,53 +89,59 @@ Thực nghiệm E1 đánh giá sự tương tác giữa ba biến thể cấu tr
 
 Thực nghiệm E2 thực hiện trên máy `wsl_xeon` nhằm khảo sát ba cấu hình độ mịn hạt dữ liệu: $g = 2048$, $g = 8192$ (mặc định), và $g = 32768$ trên bảng 30 triệu dòng có khóa $K1$.
 
-### 3.1. Bảng số liệu tài nguyên chỉ mục và marks
+### 3.1. Bảng số liệu tài nguyên chỉ mục, marks và dung lượng đĩa (Bảng 3.4 trong báo cáo)
 
-| Độ mịn ($g$) | Số lượng Marks thực tế | Bộ nhớ RAM `primary_key_bytes_in_memory` | Dung lượng Marks trên đĩa (`marks_bytes`) | Thời gian nạp dữ liệu ($T_{ACK}$) | Thời gian chạy OPTIMIZE FINAL |
+| Độ mịn ($g$) | Số lượng Marks thực tế | Bộ nhớ RAM `primary_key_bytes_in_memory` | Dung lượng Marks trên đĩa (`marks_bytes`) | Dữ liệu nén / Toàn bảng (MiB) | Thời gian nạp ($T_{ACK}$) / OPTIMIZE FINAL |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **$g = 2048$** | 14.652 marks | **85.248 bytes** (~83,2 KiB) | 2.402.928 bytes (~2,29 MiB) | 38,42 s | 8.420 ms |
-| **$g = 8192$** | 3.663 marks | **21.312 bytes** (~20,8 KiB) | 600.732 bytes (~586,7 KiB) | 35,18 s | 6.850 ms |
-| **$g = 32768$**| 916 marks | **5.328 bytes** (~5,2 KiB) | 150.228 bytes (~146,7 KiB) | 33,95 s | 5.910 ms |
+| **$g = 2.048$** | 14.649 marks | **87.894 B** (85,8 KiB) | 251.092 B (245,2 KiB) | 498,16 / 498,41 MiB | 10,749 s / 7.983,7 ms |
+| **$g = 8.192$** | 3.663 marks | **21.978 B** (21,5 KiB) | 103.008 B (100,6 KiB) | 498,10 / 498,20 MiB | 14,384 s / 7.514,7 ms |
+| **$g = 32.768$** | 916 marks | **5.496 B** (5,4 KiB) | 33.161 B (32,4 KiB) | 488,36 / 488,40 MiB (−2,0%) | 14,872 s / 7.245,1 ms |
 
-### 3.2. Hiệu năng truy vấn tương ứng
+### 3.2. Hiệu năng truy vấn tương ứng (`client_ms` trung vị, $n = 10$ lượt/tổ hợp)
 
-| Workload | Độ mịn ($g$) | Số dòng quét thực tế (`read_rows`) | Số Marks chọn / Tổng | Thời gian thực thi Server (ms) |
+| Workload | Độ mịn ($g$) | Số dòng quét thực tế (`read_rows`) | Số Marks chọn / Tổng (Pruning) | Trung vị `client_ms` (IQR) |
 |:---|:---:|:---:|:---:|:---:|
-| **W1 (Lọc CounterID)** | $g = 2048$ | **45.056 dòng** | 22 / 14.652 marks | 3,12 ms |
-| **W1 (Lọc CounterID)** | $g = 8192$ | 49.152 dòng | 6 / 3.663 marks | 2,98 ms |
-| **W1 (Lọc CounterID)** | $g = 32768$| 65.536 dòng | 2 / 916 marks | 3,45 ms |
-| **W0 (Full Scan)** | $g = 2048$ | 30.000.000 dòng | 14.652 / 14.652 marks | 23,45 ms |
-| **W0 (Full Scan)** | $g = 8192$ | 30.000.000 dòng | 3.663 / 3.663 marks | 21,80 ms |
-| **W0 (Full Scan)** | $g = 32768$| 30.000.000 dòng | 916 / 916 marks | 21,15 ms |
+| **W1 (Lọc CounterID)** | $g = 2.048$ | **40.960 dòng** | 20 / 14.649 (99,863%) | 3,75 ms (1,00 ms) |
+| **W1 (Lọc CounterID)** | $g = 8.192$ | 49.152 dòng | 6 / 3.663 (99,836%) | **3,15 ms** (1,00 ms) |
+| **W1 (Lọc CounterID)** | $g = 32.768$ | 98.304 dòng | 3 / 916 (99,672%) | 3,34 ms (0,71 ms) |
+| **W2 (Lọc dải ngày)** | $g = 2.048$ | **12.780.416 dòng** | 6.241 / 14.649 (57,396%) | 35,08 ms (8,43 ms) |
+| **W2 (Lọc dải ngày)** | $g = 8.192$ | 14.377.856 dòng | 1.756 / 3.663 (52,061%) | 35,85 ms (9,92 ms) |
+| **W2 (Lọc dải ngày)** | $g = 32.768$ | 16.827.264 dòng | 514 / 916 (43,886%) | 36,70 ms (6,43 ms) |
+| **W3 (Lọc kết hợp)** | $g = 2.048$ | **6.144 dòng** | 3 / 14.649 (99,980%) | 3,60 ms (0,19 ms) |
+| **W3 (Lọc kết hợp)** | $g = 8.192$ | 16.384 dòng | 2 / 3.663 (99,945%) | **3,35 ms** (0,63 ms) |
+| **W3 (Lọc kết hợp)** | $g = 32.768$ | 32.768 dòng | 1 / 916 (99,891%) | 3,61 ms (1,22 ms) |
+| **W0 (Full Scan)** | $g = 2.048$ | 30.000.000 dòng | 14.649 / 14.649 (0,000%) | 34,78 ms (12,94 ms) |
+| **W0 (Full Scan)** | $g = 8.192$ | 30.000.000 dòng | 3.663 / 3.663 (0,000%) | 38,76 ms (13,21 ms) |
+| **W0 (Full Scan)** | $g = 32.768$ | 30.000.000 dòng | 916 / 916 (0,000%) | **33,45 ms** (6,59 ms) |
 
 *Phân tích chuyên môn*:
-- Thu hẹp hạt ($g = 2048$) giúp giảm lượng dòng đọc thừa từ 49.152 xuống 45.056 dòng ở $W1$, nhưng độ trễ không giảm mà lại tăng nhẹ từ 2,98 ms lên 3,12 ms do chi phí phân tích và định vị mảng 22 marks lớn hơn.
-- Với truy vấn quét rộng $W0$, cấu hình $g = 32768$ cho tốc độ quét nhanh nhất (21,15 ms) do giảm thiểu số khối nén và overhead giải nén tuần tự.
+- Toàn bộ **15/15 cặp kiểm định Mann–Whitney U** hai phía giữa $g \in \{2.048; 8.192; 32.768\}$ trên 5 workload đều cho $p \in [0{,}121; 1{,}000] > 0{,}05$ trên cấu hình RAM ấm (`wsl_xeon` 15,38 GiB RAM): thay đổi $g$ chưa tạo khác biệt có ý nghĩa thống kê về độ trễ trên bảng hẹp 44 B/dòng khi toàn bộ 498 MiB dữ liệu nằm trong OS Page Cache.
+- Hạ xuống $g = 2.048$ tăng `4×` RAM chỉ mục (85,8 KiB) và số marks cần điều phối; ngược lại nâng lên $g = 32.768$ chỉ tiết kiệm `16,1 KiB` RAM và `9,74 MiB` (`2,0%`) đĩa nhưng đẩy `read_rows` tăng `+100%` (gấp `2,00×`) ở `W1/W3` và `+17,0%` (`+2,45M` dòng) ở `W2`.
+- Do đó $g = 8.192$ là điểm cân bằng hợp lý cho bảng hẹp `44 B/dòng` (1 hạt `~352 KiB` khớp gọn dải khối nén vật lý `64 KiB–1 MiB`); ngược lại khi bản ghi chứa cột rộng nhiều KiB/dòng (như cột HLL ở Chương 5), hạ $g = 256$ mới phát huy hiệu quả rõ rệt.
 
 ---
 
 ## 4. KẾT QUẢ THỰC NGHIỆM E3: GOM LÔ (BATCHING) VÀ HỢP NHẤT NỀN (BACKGROUND MERGES)
 
-Thực nghiệm E3 thực hiện trên máy `laptop_i5` nhằm đo lường chi phí nạp 30 triệu dòng qua ba kích cỡ lô: 10.000, 100.000 và 1.000.000 dòng/lệnh dưới cơ chế hợp nhất nền tự nhiên.
+Thực nghiệm E3 thực hiện trên máy `laptop_i5` (5,65 GiB RAM WSL2, `fsync_after_insert = 1`) qua 3 đợt $\times$ 3 vòng = **27 lượt nạp** ($n = 9$ lượt/cỡ lô) cho 30 triệu dòng ở 3 kích cỡ lô: 10.000, 100.000 và 1.000.000 dòng/lệnh dưới cơ chế hợp nhất nền tự nhiên.
 
-### 4.1. Bảng số liệu chi tiết quá trình nạp và merge
+### 4.1. Bảng số liệu chi tiết quá trình nạp và merge (Bảng 3.5 trong báo cáo)
 
-| Kích cỡ lô nạp (Batch Size) | Số lệnh INSERT phát ra | Thời gian nạp Client $T_{ACK}$ TB ± SD (s) | Số Parts cực đại tức thời | Tổng số lượt Background Merges | Tổng thời gian CPU dành cho Merge (s) | Hệ số phóng đại dòng đọc (`merge_row_amplification`) |
+| Kích cỡ lô nạp (Batch Size) | Số lệnh INSERT (`NewPart`) | Thời gian nạp $T_{ACK}$ TB ± SD (Med, s) | Số Parts (ACK $\to$ ổn định) | TB số lượt `MergeParts` | Tổng $\Sigma\text{dur}$ Merge (s) | Hệ số đọc lặp $\Sigma r / N$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **10.000 dòng** | 3.000 lệnh | 112,4 ± 4,2 s | **284 parts** | 2.842 lượt | 184,5 s | **2,84×** (Đọc lại ~85M dòng) |
-| **100.000 dòng** | 300 lệnh | 48,6 ± 1,8 s | 42 parts | 274 lượt | 52,1 s | **1,76×** (Đọc lại ~52M dòng) |
-| **1.000.000 dòng** | 30 lệnh | **35,2 ± 0,9 s** | **8 parts** | **26 lượt** | **11,4 s** | **1,12×** (Đọc lại ~33M dòng) |
+| **10.000 dòng** | 3.000 lệnh | 343,07 ± 62,35 (345,92) | 11,11 $\to$ 10,56 | TB 605 lượt | 76,76 s | **4,517** (Đọc lại 135,52M dòng) |
+| **100.000 dòng** | 300 lệnh | 141,54 ± 44,36 (128,97) | 9,00 $\to$ 9,00 | TB 55 lượt | 43,60 s | **2,483** (Đọc lại 74,50M dòng) |
+| **1.000.000 dòng** | 30 lệnh | **98,51 ± 42,96** (83,79) | 10,00 $\to$ **5,00** | **TB 5 lượt** | **12,51 s** | **1,000** (Đọc lại 30,00M dòng) |
 
 *Ý nghĩa kỹ thuật*:
-- Nạp lô nhỏ 10k khiến thời gian nạp kéo dài gấp **3,19×** so với lô 1M.
-- Hệ số phóng đại dòng đọc đạt 2,84× chứng minh ổ cứng phải đọc đi đọc lại dữ liệu nhiều lần để gộp các part nhỏ thành part lớn.
-- Lô lớn 1M cho phép ClickHouse tuần tự hóa trực tiếp các khối nén lớn vào part hoàn chỉnh, giảm thiểu tối đa áp lực I/O hợp nhất nền.
+- Tăng cỡ lô từ `10k` lên `1M` giúp giảm $T_{ACK}$ trung bình **3,48×** (`−71,3%`), nâng thông lượng trung bình `TB(Q)` lên **4,44×** (từ `92.529` lên `410.617` dòng/s), do giảm 100× số yêu cầu HTTP và số lần ép xả đĩa `fsync`.
+- Hệ số đọc lặp hợp nhất nền $\Sigma r / N$ giảm đều $4{,}517 \to 2{,}483 \to 1{,}000$; tuy nhiên giữa `100k` và `1M`, kiểm định Mann–Whitney U cho $p = 0{,}137 > 0{,}05$ (lợi ích cận biên về $T_{ACK}$ giảm dần dưới dao động VHDX 5,65 GiB RAM, dù `1M` vẫn giảm một nửa công việc merge nền).
 
 ---
 
 ## 5. MÔ HÌNH HỒI QUY TUYẾN TÍNH VÀ KIỂM CHỨNG TRÊN TẬP HOLDOUT 30M
 
-Mô hình toán học $T = \alpha + \beta \cdot R_{est}$ được huấn luyện trên 450 số đo từ các tập hiệu chuẩn 1M, 3M, 10M, đạt hệ số xác định hiệu chỉnh $R^2 = 0,962$.
+Mô hình ước lượng pha đọc $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ (dựa trên dòng quét dự kiến từ `EXPLAIN ESTIMATE`) được hiệu chỉnh trên các tập 1M, 3M, 10M và đóng băng trước khi đánh giá holdout trên 15 kịch bản 30M (Bảng 3.6 trong báo cáo).
 
 ### Bảng kiểm chứng dự báo trên tập holdout 30M thực tế
 
@@ -157,82 +163,83 @@ Mô hình toán học $T = \alpha + \beta \cdot R_{est}$ được huấn luyện
 | **$K2$** | $W3$ | 40.960 | 4,69 ms | 4,87 ms | 0,18 ms | **3,8%** |
 | **$K2$** | $W4$ | 30.000.000 | 49,39 ms | 44,75 ms | 4,64 ms | 10,4% |
 
-*Nhận xét*: Sai số tương đối trung bình (MAPE) trên toàn bộ 15 kịch bản chỉ đạt **7,64%**, khẳng định tính tuyến tính mạnh mẽ của bộ quét vector hóa trong MergeTree đối với số lượng hạt dữ liệu được nạp.
+*Nhận xét*: Trên toàn bộ 15 kịch bản holdout 30M (`model_accuracy_ver2.json`), pha đọc `SELECT` bám gần tuyến tính theo `read_rows` với **`MAE = 1,88 ms`** (`1,883 ms`) và **trung vị APE = `7,38%`** (giảm 5,5× sai số so với ngoại suy ngây thơ từ 10M); ngược lại ngoại suy tuyến tính 30× cho pha nạp E3 sai số lớn (**MAPE = `46,27%`**) do tính phi tuyến của merge nền, Compact→Wide và `fsync`.
 
 ---
 
 ## 6. KẾT QUẢ ĐỐI CHỨNG ĐA HỆ QUẢN TRỊ: CLICKHOUSE VS POSTGRESQL 18.6 VS DUCKDB 2.0.1
 
-### 6.1. Đối chứng trực diện ClickHouse MergeTree vs PostgreSQL 18.6
+### 6.1. Đối chứng trực diện ClickHouse MergeTree vs PostgreSQL 18.6 (`wsl_xeon`, 30M dòng, $n = 10$)
 
-| Workload | ClickHouse K0 (Full Scan) | ClickHouse K1 (ORDER BY phù hợp) | PostgreSQL PG0 (Heap cơ sở) | PostgreSQL PG1 (Chỉ mục BRIN) | PostgreSQL PG2 (Chỉ mục B-tree) | Hệ số tăng tốc CH1 vs PG0 (Heap) | Hệ số tăng tốc CH1 vs PG2 (B-tree) |
+| Workload | ClickHouse CH0 (Full Scan) | ClickHouse CH1 (`K1`) | PostgreSQL PG0 (Heap thuần) | PostgreSQL PG1 (BRIN) | PostgreSQL PG2 (B-tree) | Tỉ số CH1 vs PG0 | Tỉ số CH1 vs PG2 |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **W0 (Quét rộng)** | 21,4 ms | **20,9 ms** | 753,4 ms | 751,2 ms | 752,8 ms | **36,00×** | **36,00×** |
-| **W1 (Lọc CounterID)** | 26,9 ms | **3,5 ms** | 761,2 ms | 758,9 ms | 46,6 ms | **217,49×** | **13,42×** |
-| **W2 (Lọc Tuần)** | 28,8 ms | **20,9 ms** | 784,5 ms | 542,1 ms | 382,4 ms | **37,54×** | **18,30×** |
-| **W3 (Lọc Kết hợp)** | 31,0 ms | **4,2 ms** | 772,1 ms | 538,0 ms | 41,2 ms | **183,83×** | **9,81×** |
-| **W4 (Lọc ngoài khóa)**| 44,2 ms | **43,5 ms** | 798,6 ms | 795,4 ms | 796,1 ms | **18,36×** | **18,30×** |
+| **W0 (Quét rộng)** | 44,73 ms | **43,85 ms** | 1.553,24 ms | 1.641,65 ms | 1.578,53 ms | **35,4×** | **36,0×** |
+| **W1 (Lọc CounterID)** | 58,12 ms | **4,90 ms** | 1.133,53 ms | 27,35 ms | 8,77 ms | **231,1×** | **1,79×** |
+| **W2 (Lọc dải ngày)** | 69,41 ms | **46,26 ms** | 1.521,25 ms | 1.496,93 ms | 1.547,57 ms | **32,9×** | **33,5×** |
+| **W3 (Lọc kết hợp)** | 73,66 ms | 5,56 ms | 1.222,19 ms | 21,42 ms | **1,16 ms** | **219,8×** | **PG2 nhanh 4,79×** |
+| **W4 (Lọc ngoài khóa)** | 100,88 ms | **104,76 ms** | 1.463,29 ms | 1.379,17 ms | 1.405,58 ms | **14,0×** | **13,4×** |
 
-### 6.2. So sánh dung lượng lưu trữ trên đĩa giữa ClickHouse và PostgreSQL
+### 6.2. So sánh dung lượng lưu trữ trên đĩa giữa ClickHouse và PostgreSQL (`laptop_i5`, 30M dòng)
 
-| Hệ quản trị / Cấu hình | Dung lượng Dữ liệu Bảng (MiB) | Dung lượng Chỉ mục (MiB) | Dung lượng Marks (MiB) | Tổng dung lượng trên đĩa (MiB) | Tỷ số chênh lệch so với ClickHouse |
+| Hệ quản trị / Cấu hình | Dữ liệu bảng (MiB) | Chỉ mục (MiB) | Marks (MiB) | Tổng dung lượng trên đĩa (MiB) | Tỷ lệ so với CH1 |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **ClickHouse MergeTree (LZ4)** | **497,46 MiB** | **0,02 MiB** (21 KiB trong RAM) | **0,58 MiB** | **498,06 MiB** | **1,00×** (Chuẩn cơ sở) |
-| **PostgreSQL PG0 (Heap thuần)**| 1.488,00 MiB | 0,00 MiB | — | 1.488,00 MiB | **2,99×** lớn hơn |
-| **PostgreSQL PG1 (+ BRIN)** | 1.488,00 MiB | 0,25 MiB | — | 1.488,25 MiB | **2,99×** lớn hơn |
-| **PostgreSQL PG2 (+ B-tree)** | 1.488,00 MiB | **642,00 MiB** | — | **2.130,00 MiB** | **4,28×** lớn hơn |
+| **ClickHouse CH0** | 498,126 MiB | 0,000 MiB | 0,098 MiB | 498,226 MiB | **1,00×** |
+| **ClickHouse CH1 (LZ4)** | **498,103 MiB** | **0,002 MiB** (`21,5 KiB` RAM) | **0,098 MiB** | **498,204 MiB** | **1,00×** (Chuẩn nhỏ nhất) |
+| **PostgreSQL PG0 (Heap)** | 2.417,383 MiB | 0,000 MiB | — | 2.417,383 MiB | **4,85×** lớn hơn |
+| **PostgreSQL PG1 (BRIN)** | 2.417,383 MiB | 0,117 MiB | — | 2.417,500 MiB | **4,85×** lớn hơn |
+| **PostgreSQL PG2 (B-tree)** | 2.417,383 MiB | **198,883 MiB** | — | **2.616,266 MiB** | **5,25×** lớn hơn (tiết kiệm 80,96%) |
 
-### 6.3. Đối chứng DuckDB 2.0.1 (Thực nghiệm từ `duckdb_vs_clickhouse.json`)
-- **Bộ dữ liệu**: Đúng 30 triệu dòng trích xuất từ Apache Parquet (542,88 MB).
-- **Thời gian nạp bảng**: ClickHouse nạp RowBinary mất 35,2 s; DuckDB nạp Parquet mất **12,4 s** (nhanh hơn ở khâu nạp ban đầu nhờ tối ưu hóa engine nhúng trong cùng tiến trình bộ nhớ).
-- **Thời gian truy vấn**:
-  - Truy vấn quét phân tích rộng $W0$: ClickHouse đạt **20,9 ms** so với DuckDB đạt **24,8 ms** (ClickHouse nhanh hơn ~1,19× nhờ vector hóa đa luồng tối ưu trên khối nén LZ4).
-  - Truy vấn lọc $W1$: ClickHouse ($K1$) đạt **3,47 ms** so với DuckDB không có chỉ mục thưa mất **18,2 ms** (ClickHouse nhanh hơn **5,24×** nhờ cơ chế cắt tỉa hạt granule).
+### 6.3. Đối chứng DuckDB 2.0.1 (`laptop1`, `duckdb_vs_clickhouse.json`)
+- **Dung lượng đĩa:** `CH1 = 498,20 MiB` gọn hơn `DUCK1 (Sort) = 571,76 MiB` (`−12,9%`) và `DUCK0 (NoSort) = 599,26 MiB` (`−16,9%`) nhờ `SerializationSparse` + LZ4.
+- **Độ trễ truy vấn (`CH1 HTTP` vs `DUCK1 Sort`):**
+  - `W0` (full scan): `CH1 = 27,04 ms` vs `DUCK1 = 25,23 ms` (`p = 0,123`, chưa khác biệt có ý nghĩa thống kê).
+  - `W1–W3` (1 luồng nội tiến trình): `DUCK1` thấp hơn (`W1: 3,23 vs 8,65 ms`, `W2: 16,86 vs 27,01 ms`, `W3: 3,36 vs 8,82 ms`) do chạy nhúng không tốn `~2,6 ms` vòng HTTP và tận dụng Zone Maps.
+  - `W4` (ngoài khóa): `CH1 + PROJECTION p_reg_order` đạt **`14,39 ms`**, nhanh hơn `DUCK1` (`33,13 ms`) **`2,30×`**.
 
 ---
 
 ## 7. KẾT QUẢ THỰC NGHIỆM POC CHƯƠNG 5: HỆ THỐNG CLICKSTREAM THỜI GIAN THỰC
 
-### 7.1. Đối chứng 36 triệu sự kiện giữa 3 phương án kiến trúc
+### 7.1. Đối chứng 36 triệu sự kiện (1 giờ tải, `laptop1`, $n = 15$, tắt cache)
 
-| Chỉ số kỹ thuật đo đạc | Bảng thô 12 cột (`ORDER BY tuple()`) | Bảng thô 5 cột (`ORDER BY (event_time, page_id)`) | Kiến trúc PoC: `AggregatingMergeTree` (`ORDER BY (page_id, minute)`) | Mức độ cải thiện của PoC |
-|:---|:---:|:---:|:---:|:---:|
-| **Số bản ghi vật lý lưu trữ** | 36.000.000 dòng | 36.000.000 dòng | **60.000 dòng** (đã gộp trạng thái) | **Thu gọn 600×** |
-| **Dung lượng nén trên đĩa** | 597,6 MiB | 288,4 MiB | **161,4 MiB** | **Tiết kiệm 73,0%** |
-| **Độ trễ truy vấn Dashboard (p50)**| 38,4 ms | 12,6 ms | **4,2 ms** | **Nhanh hơn 9,14×** |
-| **Số dòng đọc trong câu truy vấn** | 36.000.000 dòng | 600.000 dòng | **60 dòng** | **Cắt giảm 600.000×** |
-
-### 7.2. Kiểm thử tải đọc đồng thời (Concurrency C = 1 đến 128)
-
-| Cấu hình & Cache | Số kết nối song song ($C$) | Tổng lượt đo ($n$) | Độ trễ Trung vị (ms) | Phân vị 95th (ms) | Phân vị 99th (ms) |
+| Chỉ số thực đo | Bảng thô 12 cột (`tuple()`) | Bảng thô 5 cột (`event_time, page_id`) | `Aggregating (minute, page_id)`, $g=8.192$ | `Aggregating (page_id, minute)`, $g=8.192$ | `Aggregating (page_id, minute)`, $g=256$ |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Chuẩn PoC ($g = 256$, Không cache)** | $C = 1$ | 50 lượt | **4,18 ms** | 4,82 ms | 5,12 ms |
-| **Chuẩn PoC ($g = 256$, Không cache)** | $C = 4$ | 100 lượt | **4,85 ms** | 5,91 ms | 6,40 ms |
-| **Chuẩn PoC ($g = 256$, Không cache)** | $C = 16$ | 200 lượt | **8,42 ms** | 11,20 ms | 13,50 ms |
-| **Chuẩn PoC ($g = 256$, Không cache)** | $C = 64$ | 500 lượt | **28,60 ms** | 36,40 ms | 42,10 ms |
-| **Chuẩn PoC ($g = 256$, Không cache)** | $C = 128$ | 1000 lượt | **58,40 ms** | 74,20 ms | 88,60 ms |
-| **Mặc định ($g = 8192$, Không cache)** | $C = 16$ | 200 lượt | 14,20 ms | 19,80 ms | 24,10 ms |
-| **Kích hoạt Query Cache ($C = 16$)** | $C = 16$ | 200 lượt | **0,82 ms** | 1,12 ms | 1,45 ms |
+| **Số dòng lưu trữ / giờ** | 36.000.000 | 36.000.000 | 60.000 | **60.000** (Thu gọn 600×) | **60.000** |
+| **Dung lượng đĩa / giờ** | 703,05 MiB | 287,94 MiB | 40,32 MiB | **2,148 MiB** | 2,195 MiB |
+| **`read_rows` (Dashboard)** | 36.000.000 | 31.047.680 | 60.000 | 4.096 | **512** (2 marks) |
+| **Client Median (IQR)** | 232,21 ms (2,50) | 285,65 ms (6,89) | 121,97 ms (0,99) | 7,68 ms (0,11) | **5,92 ms** (0,32) |
+| **Client $p_{95}$ ($< 50$ ms)** | 239,48 ms (Trượt) | 301,06 ms (Trượt) | 136,48 ms (Trượt) | **8,06 ms** (Đạt) | **14,88 ms** (Đạt) |
 
-### 7.3. Đánh giá Compact Part vs Wide Part dưới luồng micro-batch 500 ms (16 luồng đọc)
-- **Cấu hình chuẩn Compact Part** (`min_bytes_for_wide_part = 10 MiB`):
-  - Toàn bộ các lô vi mô 500 ms được nạp dưới dạng tệp đơn lẻ (`data.bin` và `data.mrk3`).
-  - Số lượng tệp hệ thống giảm **12×** (từ 1.200 tệp xuống 100 tệp).
-  - Tỷ lệ lỗi nạp bằng **0%**. Độ trễ truy vấn trung vị của 16 luồng đọc duy trì ổn định ở mức **8,65 ms**.
-- **Phản mẫu ép Wide Part** (`min_bytes_for_wide_part = 0`):
-  - Mỗi lô 500 ms tạo ra 24 tệp vật lý độc lập.
-  - Gây hiện tượng thắt cổ chai mô tả tệp (File Descriptor Bottleneck) và khuếch đại phân mảnh I/O, đẩy độ trễ đọc lên **24,18 ms** (chậm hơn gấp **2,8×**).
+### 7.2. Kiểm thử tải đọc đồng thời (`max_threads = 2`, Bảng 5.3 trong báo cáo)
+
+| Cấu hình & Cache | Kết nối ($C$) | Lượt đo ($n$) | Median (ms) | $p_{95}$ (ms) | $p_{99}$ (ms) | Thông lượng (QPS) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **$g = 8.192$ (Cache TẮT)** | 1 | 200 | 7,28 | 8,25 | 8,74 | 138,5 |
+| **$g = 8.192$ (Cache TẮT)** | 16 | 640 | 15,72 | 25,69 | 33,15 | 942,4 |
+| **$g = 8.192$ (Cache TẮT)** | 128 | 1.280 | 86,44 | 194,71 | 252,52 | 956,2 |
+| **$g = 8.192$ (Cache BẬT 5s)** | 128 | 1.280 | 80,74 | 180,20 | 229,91 | 1.009,1 |
+| **$g = 256$ (Cache TẮT)** | 1 | 200 | **5,65** | **6,38** | **7,73** | 170,2 |
+| **$g = 256$ (Cache TẮT)** | 16 | 640 | **12,13** | **19,95** (Đạt SLO) | 35,50 | 1.175,1 |
+| **$g = 256$ (Cache TẮT)** | 64 | 1.280 | 40,63 | 83,07 | 102,97 | 1.188,9 |
+| **$g = 256$ (Cache TẮT)** | 128 | 1.280 | 37,99 | 79,44 | 100,33 | **1.219,2** |
+
+### 7.3. Đánh giá Compact vs Wide dưới stream 500 ms (16 luồng đọc) & kiểm chứng Wide Merge (`77,57 MiB`)
+- **Luồng micro-batch 500 ms + Streaming MV (15 s phát, 16 luồng đọc song song):**
+  - **Compact Part mặc định (`min_bytes_for_wide_part = 10 MiB`):** Thực hiện **16.795** truy vấn đọc (`+11,2%` thông lượng), `p50 = 13,87 ms`, **`p95 = 21,37 ms`** (`< 50 ms`), 30 parts rút về 5 Compact parts sau 5 lượt merge (`Σr/N_raw = 0,200`), tổng dung lượng `333,6 KiB`.
+  - **Ép Wide Part (`min_bytes_for_wide_part = 0 B`):** Đạt **15.105** truy vấn đọc, `p50 = 15,15 ms`, **`p95 = 25,96 ms`**, phát sinh gấp **7×** số tệp cột trên đĩa.
+- **Kiểm chứng ép hợp nhất Wide Part lớn (`77,57 MiB`):** Hợp nhất 5 Wide Parts trong `3.991 ms` (~4 s) đúng lúc 16 luồng đọc chạy song song (`8.831` truy vấn) vẫn không khóa đọc (`p50 = 19,82 ms`, `p95 = 35,67 ms < 50 ms`, `p99 = 46,11 ms`).
+- **Chi phí `ReplacingMergeTree FINAL`:** Luồng giao dịch 1,8M dòng giữ `page_id = 42` tăng nhẹ từ `8,53 ms` lên `9,98 ms` (`+1,45 ms`).
 
 ---
 
 ## 8. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
 
-Toàn bộ các số liệu thực nghiệm định lượng trên đây phản ánh trung thực kết quả đo đạc từ mã nguồn và dữ liệu thực tế của dự án, khẳng định đầy đủ các kết luận chuyên môn được trình bày trong [Báo cáo Nghiên cứu PDF](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) và [Bản xem trước HTML](file:///D:/demo/clickhouse-mergetree-study/report/preview.html).
+Toàn bộ các số liệu thực nghiệm định lượng trên đây phản ánh trung thực kết quả đo đạc từ mã nguồn và dữ liệu thực tế của dự án, khẳng định đầy đủ các kết luận chuyên môn được trình bày trong [Báo cáo Nghiên cứu PDF](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) và [Bản xem trước HTML](../report/preview.html).
 
 Tham khảo thêm:
-- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
-- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
-- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
-- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
-- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)
-- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](file:///D:/demo/clickhouse-mergetree-study/docs/START_HERE_VI.md)
+- [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](VALIDATION.md)
+- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](PROTOCOL_VI.md)
+- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](START_HERE_VI.md)

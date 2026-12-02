@@ -143,21 +143,21 @@ python3 scripts/exp_ch5_compact_wide_and_final.py
 ## 7. BƯỚC 6: XEM BÁO CÁO VÀ CHUẨN BỊ DEMO
 
 1. **Xem Báo cáo Trực quan (HTML Preview)**:
-   Mở tệp [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 14 hình ảnh biểu đồ.
+   Mở tệp [report/preview.html](../report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 14 hình ảnh biểu đồ.
 2. **Xem Báo cáo Khoa học Chính thức (PDF)**:
-   Mở tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) (phiên bản bảo vệ chính thức 54 trang chuẩn UET).
+   Mở tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) (phiên bản bảo vệ chính thức 54 trang chuẩn UET).
 3. **Mã nguồn LaTeX Báo cáo**:
-   Mở tệp [report/main.tex](file:///D:/demo/clickhouse-mergetree-study/report/main.tex) để biên dịch bằng XeLaTeX hoặc nén đưa lên Overleaf.
+   Mở tệp [report/main.tex](../report/main.tex) để biên dịch bằng XeLaTeX hoặc nén đưa lên Overleaf.
 4. **Thực hành Kịch bản Demo Trực tiếp**:
-   Thực hiện theo từng màn của [Tài liệu Bổ sung: Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md).
+   Thực hiện theo từng màn của [Tài liệu Bổ sung: Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md).
 
 ---
 
 ## 8. HỆ THỐNG TÀI LIỆU LIÊN KẾT
 
-- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
-- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
-- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
-- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
-- [Biên bản Nghiệm thu Kỹ thuật](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
-- [Giao thức Thực nghiệm Chuẩn](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)
+- [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật](VALIDATION.md)
+- [Giao thức Thực nghiệm Chuẩn](PROTOCOL_VI.md)

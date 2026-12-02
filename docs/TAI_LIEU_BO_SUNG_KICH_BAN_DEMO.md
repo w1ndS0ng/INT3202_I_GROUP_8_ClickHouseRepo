@@ -249,11 +249,11 @@ python3 scripts/study.py status
    - Tốc độ quét vector hóa trong RAM trên 30 triệu dòng Parquet.
    - Giá trị kiểm định thống kê Mann-Whitney U test và p-value cho từng câu truy vấn $W0..W4$.
 
-2. **Trình bày bảng đối chứng PostgreSQL 18.6 (Heap + B-tree / BRIN)**:
-   - *Chiếu Bảng 4.2 và Bảng 4.3 trong báo cáo*:
-     - Với câu truy vấn quét phân tích rộng $W0$: ClickHouse hoàn thành trong **20,93 ms**; PostgreSQL Heap mất **753,4 ms** $\to$ ClickHouse nhanh hơn **36,00×**!
-     - Với truy vấn có lọc $W1$: ClickHouse ($K1$) mất **3,47 ms**; PostgreSQL B-tree mất **46,57 ms** $\to$ ClickHouse nhanh hơn **13,42×**!
-     - Dung lượng lưu trữ: ClickHouse nén LZ4 chỉ tốn **498 MiB**, trong khi PostgreSQL tốn tới **2.130 MiB** (bảng 1.488 MiB + chỉ mục 642 MiB) $\to$ Tiết kiệm đĩa **4,28×**!
+2. **Trình bày bảng đối chứng PostgreSQL 18.6 (Heap + B-tree / BRIN, máy `wsl_xeon` & `laptop_i5`)**:
+   - *Chiếu Bảng 4.3 và Bảng 4.6 trong báo cáo*:
+     - Với câu truy vấn quét phân tích rộng $W0$: ClickHouse `CH1` hoàn thành trong **43,85 ms**; PostgreSQL `PG2` mất **1.578,53 ms** (`PG0 = 1.553,24 ms`) $\to$ ClickHouse nhanh hơn **36,0×**!
+     - Với truy vấn lọc $W1$: ClickHouse `CH1` mất **4,90 ms**; PostgreSQL `PG2` mất **8,77 ms** $\to$ ClickHouse nhanh hơn **1,79×** (riêng tra cứu điểm siêu hẹp $W3$ `4.012` dòng, `PG2` B-tree đạt **1,16 ms** nhanh hơn `CH1` `5,56 ms` **4,79×**).
+     - Dung lượng lưu trữ (`laptop_i5`): ClickHouse `CH1` nén LZ4 chỉ tốn **498,20 MiB**, trong khi PostgreSQL `PG2` tốn tới **2.616,27 MiB** (bảng Heap `2.417,38 MiB` + chỉ mục B-tree `198,88 MiB`) $\to$ ClickHouse gọn hơn **5,25×** (tiết kiệm **80,96%**)!
 
 ---
 
@@ -296,7 +296,7 @@ python3 scripts/study.py status
    GROUP BY minute
    ORDER BY minute ASC;
    ```
-   *Kết quả đo đạc thực tế*: Truy vấn trả về kết quả chính xác trong **dưới 4,5 ms** ngay cả khi hệ thống đang chịu tải 16 luồng đọc song song!
+   *Kết quả đo đạc thực tế*: Truy vấn trả về kết quả chính xác với độ trễ **`p50 = 12,13 ms`, `p95 = 19,95 ms` (`< 50 ms`)** ngay cả khi hệ thống chịu tải 16 luồng đọc song song (tắt cache)!
 
 4. **Kiểm chứng cơ chế Giao dịch Bù trừ (Refund Correction)**:
    - Chỉ ra dòng lệnh: `sumIf(toInt64(1), event_type = 'checkout') + sumIf(toInt64(-1), event_type = 'refund') AS total_checkouts`.
@@ -319,9 +319,9 @@ python3 scripts/study.py status
 
 ## 5. LIÊN HỆ CÁC TÀI LIỆU KHÁC
 
-- [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
-- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
-- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
-- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md)
-- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md)
-- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](file:///D:/demo/clickhouse-mergetree-study/docs/START_HERE_VI.md)
+- [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
+- [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md)
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](VALIDATION.md)
+- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](PROTOCOL_VI.md)
+- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](START_HERE_VI.md)

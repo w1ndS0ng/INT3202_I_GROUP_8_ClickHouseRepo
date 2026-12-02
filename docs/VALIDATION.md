@@ -66,52 +66,52 @@ Nghiệm thu toàn bộ hồ sơ đo đạc chính thức (`main01`) được th
    - Hoàn thành đầy đủ 600 phép đo (4 quy mô 1M, 3M, 10M, 30M $\times$ 3 biến thể khóa $\times$ 5 kịch bản truy vấn $\times$ 10 lượt đo chính thức sau 2 lượt warmup).
    - Kết quả xác minh: Đặt tiền tố `CounterID = 3258` trong khóa $K1$ giúp cắt tỉa **99,84%** số hạt dữ liệu (chỉ đọc 6 marks / 49.152 dòng), tăng tốc độ truy vấn lên **7,76×** (từ 26,94 ms xuống 3,47 ms).
    - Kiểm định Mann-Whitney U test đạt $U = 0,0$, mức ý nghĩa $p = 0,00002 < 0,001$, khẳng định tính có ý nghĩa thống kê.
-   - Bộ chỉ mục thưa trong RAM chỉ tốn **21 KiB**.
+   - Bộ chỉ mục thưa trong RAM chỉ tốn **21,5 KiB** (`21.978 B`).
 2. **Thực nghiệm E2 (Index Granularity — Máy `wsl_xeon` của Tuấn)**:
-   - Hoàn thành đo đạc 3 cấu hình độ mịn $g = 2048, 8192, 32768$ trên bảng 30M dòng.
-   - Kết quả xác minh: $g = 2048$ cho khả năng cắt tỉa sát hơn nhưng tiêu tốn tới **85 KiB RAM** (gấp 4×) và không cải thiện độ trễ truy vấn do chi phí overhead quản lý marks; $g = 32768$ lại đạt hiệu năng tốt nhất cho full-scan (21,15 ms). Cấu hình $g = 8192$ là điểm cân bằng tối ưu giữa không gian và thời gian.
+   - Hoàn thành đo đạc 3 cấu hình độ mịn $g = 2.048, 8.192, 32.768$ trên bảng 30M dòng.
+   - Kết quả xác minh: Toàn bộ **15/15** cặp kiểm định Mann–Whitney U cho $p \in [0{,}121; 1{,}000] > 0{,}05$ trên RAM ấm ($W0$ đạt `34,78 / 38,76 / 33,45 ms`); $g = 2.048$ tốn **85,8 KiB RAM** (`4×`) mà không giảm trễ, còn $g = 32.768$ chỉ tiết kiệm `2,0%` đĩa (`498,10 → 488,36 MiB`) nhưng tăng `read_rows` `17–100%`. Cấu hình $g = 8.192$ là điểm cân bằng hợp lý cho bảng hẹp `44 B/dòng` (`~352 KiB/hạt` khớp dải khối nén `64 KiB–1 MiB`).
    - Hồ sơ lưu trữ chi tiết: [`chapter-3/3.4.1/`](../chapter-3/3.4.1/), [`chapter-3/3.4.2/`](../chapter-3/3.4.2/), [`chapter-3/3.4.3/`](../chapter-3/3.4.3/) và [`chapter-3/3.4.4/`](../chapter-3/3.4.4/).
 3. **Thực nghiệm E3 (Batch Ingestion & Background Merges — Máy `laptop_i5` của Tài)**:
-   - Hoàn thành 9 chu kỳ nạp 30M dòng qua 3 kích cỡ lô: 10k, 100k, 1M dòng/lệnh dưới cơ chế hợp nhất nền tự nhiên.
-   - Kết quả xác minh: Nạp lô nhỏ 10k kích hoạt **2.842 lượt merge nền**, làm thời gian nạp kéo dài **112,4 s** và hệ số phóng đại đọc ghi đạt **2,84×**. Nạp lô lớn 1M chỉ sinh 26 lượt merge và hoàn thành trong **35,2 s** (nhanh hơn 3,19×).
+   - Hoàn thành **27 lượt nạp** ($n = 9$ lượt/cỡ lô) cho 30M dòng qua 3 kích cỡ lô: 10k, 100k, 1M dòng/lệnh dưới cơ chế hợp nhất nền tự nhiên.
+   - Kết quả xác minh: Nạp lô nhỏ 10k kích hoạt trung bình **605 lượt merge nền**, làm thời gian nạp $T_{\text{ACK}}$ trung bình kéo dài **343,07 ± 62,35 s** và hệ số đọc lặp $\Sigma r / N$ đạt **4,517**. Nạp lô lớn 1M chỉ sinh trung bình **5 lượt merge** và hoàn thành trong **98,51 ± 42,96 s** (giảm $T_{\text{ACK}}$ **3,48×**, nâng thông lượng TB `4,44×` lên `410.617` dòng/s, giảm $\Sigma r / N$ còn **1,000**).
 
 ---
 
 ## 5. NGHIỆM THU MÔ HÌNH HỒI QUY TUYẾN TÍNH DỰ BÁO
 
-- **Huấn luyện mô hình**: Khớp 450 số đo hiệu chuẩn từ 1M, 3M, 10M, đạt hệ số xác định hiệu chỉnh $R^2 = 0,962$.
+- **Huấn luyện mô hình**: Khớp mô hình tuyến tính $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ trên các tập hiệu chuẩn 1M, 3M, 10M.
 - **Quy trình đóng băng**: Trọng số mô hình đã được đóng băng và tạo mã băm trong `model.json` trước khi tiến hành đo đạc trên tập kiểm chứng 30M.
-- **Dự báo trên tập holdout 30M**: Sai số phần trăm tuyệt đối trung bình (MAPE) trên toàn bộ 15 kịch bản chỉ đạt **7,64%** (sai số nhỏ nhất đạt **1,3%** trên truy vấn lọc tuần $W2$ của khóa $K1$), chứng minh tính tuyến tính chặt chẽ giữa số lượng hạt dữ liệu quét và thời gian thực thi của ClickHouse.
+- **Dự báo trên tập holdout 30M**: Toàn bộ 15 kịch bản (`model_accuracy_ver2.json`) đạt **MAE = 1,88 ms** (`1,883 ms`) và **trung vị APE = 7,38%** (sai số nhỏ nhất đạt **1,3%** trên truy vấn lọc dải ngày $W2$ của khóa $K1$); ngược lại ngoại suy tuyến tính pha nạp E3 có **MAPE = 46,27%** do bản chất phi tuyến của merge nền và `fsync`.
 
 ---
 
 ## 6. NGHIỆM THU CÁC THỰC NGHIỆM MỞ RỘNG VÀ ĐỐI CHỨNG
 
 1. **Đối chứng Đa Hệ quản trị (ClickHouse vs PostgreSQL 18.6 vs DuckDB 2.0.1)**:
-   - Xác nhận ClickHouse nhanh hơn PostgreSQL từ **13,42×** (truy vấn lọc có chỉ mục) đến **36,00×** (truy vấn quét phân tích rộng $W0$).
-   - Xác nhận dung lượng lưu trữ trên đĩa của ClickHouse (**498 MiB**) nhỏ hơn **4,28×** so với PostgreSQL có chỉ mục B-tree (**2.130 MiB**).
+   - Xác nhận ClickHouse `CH1` nhanh hơn PostgreSQL `PG2` từ **13,4×** ($W4$) đến **36,0×** ($W0$) trên truy vấn quét rộng (`W1`: `1,79×`), trong khi ở tra cứu điểm siêu hẹp $W3$ (`4.012` dòng) thì `PG2` B-tree (`1,16 ms`) nhanh hơn `CH1` (`5,56 ms`) **4,79×**.
+   - Xác nhận dung lượng lưu trữ trên đĩa của ClickHouse (**498,20 MiB**) gọn hơn **5,25×** so với PostgreSQL có chỉ mục B-tree (**2.616,27 MiB**, tiết kiệm `80,96%`) và **4,85×** so với Heap `PG0` (`2.417,38 MiB`).
    - Xác nhận script `scripts/exp_duckdb_vs_clickhouse.py` thực thi hoàn chỉnh và lưu kết quả vào `artifacts/addons/laptop1/duckdb_vs_clickhouse.json`.
 2. **Khảo sát Nâng cao MergeTree (Skipping Index, Projections, Spill)**:
-   - Xác nhận script `scripts/exp_mergetree_features.py` chạy thành công, đo lường được hiệu quả của `minmax`, `bloom_filter` và `PROJECTION` trên cột lọc ngoài khóa $W4$, đồng thời xác minh cơ chế tràn đĩa `External Memory Spill` khi khống chế RAM dưới 190 MiB.
+   - Xác nhận script `scripts/exp_mergetree_features.py` chạy thành công, đo lường được hiệu quả của `minmax`, `bloom_filter` và `PROJECTION` trên cột lọc ngoài khóa $W4$, đồng thời xác minh cơ chế tràn đĩa `External Memory Spill` khi khống chế RAM dưới 60 MB (`144,7 MiB` đỉnh RAM, 33 tệp tạm).
 3. **PoC Chương 5 (Hệ thống Phân tích Clickstream Thời gian thực)**:
    - Xác nhận mô phỏng thành công luồng nạp micro-batch 500 ms (**10.000 sự kiện/giây**) trên 36 triệu sự kiện.
-   - Bảng trạng thái `clickstream_1m_state` thu gọn dữ liệu **600×** (từ 36M dòng xuống 60.000 dòng).
-   - Độ trễ truy vấn Dashboard đạt **dưới 4,5 ms** dưới **16 luồng đọc đồng thời**.
+   - Bảng trạng thái `clickstream_1m_state` thu gọn dữ liệu **600×** (từ 36M dòng xuống 60.000 dòng, `2,15 MiB` với `ORDER BY (page_id, minute)`).
+   - Tinh chỉnh $g = 256$ giữ độ trễ Dashboard `p50 = 12,13 ms`, **`p95 = 19,95 ms`** (`< 50 ms`) tại **16 luồng đọc đồng thời** (tắt cache), và giữ `p95 = 35,67 ms` ngay khi ép merge Wide Part `77,57 MiB`.
    - Cơ chế bù trừ hoàn tiền (`refund`) hoạt động chính xác qua hàm cộng đại số mà không phát sinh câu lệnh `MUTATION`.
-   - Kết quả được ghi nhận tại `artifacts/addons/laptop1/ch5_compact_wide_final.json`.
+   - Kết quả được ghi nhận tại `artifacts/addons/laptop1/ch5_compact_wide_final.json` và `artifacts/addons/laptop1/ch5_poc_clickstream.json`.
 
 ---
 
 ## 7. NGHIỆM THU BỘ TÀI LIỆU VÀ BÁO CÁO HỌC PHẦN
 
-- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương, 38 bảng số liệu, 14 biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
-- **Mã nguồn LaTeX**: Tệp [report/main.tex](file:///D:/demo/clickhouse-mergetree-study/report/main.tex) biên dịch hoàn hảo với XeLaTeX và pdfLaTeX.
-- **Bản xem trước HTML**: Tệp [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html) hiển thị hoàn hảo giao diện học thuật.
+- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương, 38 bảng số liệu, 14 biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
+- **Mã nguồn LaTeX**: Tệp [report/main.tex](../report/main.tex) biên dịch hoàn hảo với XeLaTeX và pdfLaTeX.
+- **Bản xem trước HTML**: Tệp [report/preview.html](../report/preview.html) hiển thị hoàn hảo giao diện học thuật.
 - **Bộ 4 tài liệu bổ sung**:
-  1. [Tài liệu Bổ sung Mã nguồn](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_MA_NGUON.md)
-  2. [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md)
-  3. [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
-  4. [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
+  1. [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
+  2. [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md)
+  3. [Tài liệu Bổ sung Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md)
+  4. [Tài liệu Bổ sung Kết quả Thực nghiệm](TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md)
 
 ---
 

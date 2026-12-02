@@ -362,12 +362,12 @@ python3 scripts/plot_figures_ch3_ch5.py
 
 ## 7. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
 
-Tài liệu mã nguồn này cung cấp đầy đủ thông tin kỹ thuật về cách thức tổ chức, kiến trúc và vận hành của repository. Mọi kết quả được trình bày trong Báo cáo Nghiên cứu học phần ([Báo cáo PDF](file:///D:/demo/clickhouse-mergetree-study/report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf), mã nguồn [report/main.tex](file:///D:/demo/clickhouse-mergetree-study/report/main.tex) và [report/preview.html](file:///D:/demo/clickhouse-mergetree-study/report/preview.html)) đều có thể được tái lập hoàn toàn từ mã nguồn này.
+Tài liệu mã nguồn này cung cấp đầy đủ thông tin kỹ thuật về cách thức tổ chức, kiến trúc và vận hành của repository. Mọi kết quả được trình bày trong Báo cáo Nghiên cứu học phần ([Báo cáo PDF](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf), mã nguồn [report/main.tex](../report/main.tex) và [report/preview.html](../report/preview.html)) đều có thể được tái lập hoàn toàn từ mã nguồn này.
 
 Để tìm hiểu sâu hơn về các khía cạnh khác của nghiên cứu, vui lòng tham khảo các tài liệu bổ sung liên kết dưới đây:
-- [Tài liệu Bổ sung Dữ liệu](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_DU_LIEU.md): Đặc tả cấu trúc 12 cột, 30 shard và cơ chế lấy mẫu lồng nhau.
-- [Tài liệu Bổ sung Kịch bản Demo](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md): Kịch bản trình diễn trực tiếp 7 màn từng bước.
-- [Tài liệu Bổ sung Kết quả Thực nghiệm](file:///D:/demo/clickhouse-mergetree-study/docs/TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md): Bảng số liệu chi tiết và kiểm định thống kê Mann-Whitney U.
-- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](file:///D:/demo/clickhouse-mergetree-study/docs/VALIDATION.md): Tổng hợp nghiệm thu 12 bài unit tests và độ toàn vẹn hệ thống.
-- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](file:///D:/demo/clickhouse-mergetree-study/docs/PROTOCOL_VI.md): Đặc tả ma trận đối chứng và công thức đo lường.
-- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](file:///D:/demo/clickhouse-mergetree-study/docs/START_HERE_VI.md): Lộ trình từng bước khởi chạy dự án từ đầu.
+- [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md): Đặc tả cấu trúc 12 cột, 30 shard và cơ chế lấy mẫu lồng nhau.
+- [Tài liệu Bổ sung Kịch bản Demo](TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md): Kịch bản trình diễn trực tiếp 7 màn từng bước.
+- [Tài liệu Bổ sung Kết quả Thực nghiệm](TAI_LIEU_BO_SUNG_KET_QUA_THUC_NGHIEM.md): Bảng số liệu chi tiết và kiểm định thống kê Mann-Whitney U.
+- [Biên bản Nghiệm thu Kỹ thuật & Kiểm định Chất lượng](VALIDATION.md): Tổng hợp nghiệm thu 12 bài unit tests và độ toàn vẹn hệ thống.
+- [Quy chuẩn Giao thức Thực nghiệm Chuẩn hóa](PROTOCOL_VI.md): Đặc tả ma trận đối chứng và công thức đo lường.
+- [Hướng dẫn Khởi động và Tái lập Toàn bộ Nghiên cứu](START_HERE_VI.md): Lộ trình từng bước khởi chạy dự án từ đầu.
