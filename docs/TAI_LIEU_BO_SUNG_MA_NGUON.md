@@ -95,7 +95,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── test_core.py            # Unit tests kiểm tra logic cốt lõi (5 tests)
 │   └── test_comparison.py      # Unit tests kiểm tra logic đối chứng PostgreSQL (7 tests)
 ├── requirements.txt            # Thư viện phụ thuộc cho runner chính
-├── requirements-comparison.txt # Thư viện phụ thuộc cho đối chứng PostgreSQL (psycopg2)
+├── requirements-comparison.txt # Thư viện phụ thuộc cho đối chứng PostgreSQL (psycopg[binary]==3.3.9)
 └── README.md                   # Hướng dẫn tổng quan repository
 ```
 
@@ -196,7 +196,7 @@ Trong đó:
 
 ### 3.6. `mtstudy.comparison` — Đo đạc đối chứng ClickHouse vs PostgreSQL
 - **Hỗ trợ thực nghiệm Chương 4**:
-  - Quản lý kết nối PostgreSQL qua thư viện `psycopg2`.
+  - Quản lý kết nối PostgreSQL qua thư viện `psycopg` (`psycopg[binary]==3.3.9`).
   - Tự động nạp dữ liệu vào bảng Heap của PostgreSQL, tạo các chỉ mục đối chứng: B-tree đa cột trên `(counter_id, event_date)` và chỉ mục khối BRIN (Block Range Index) với `pages_per_range = 128`.
   - Đo lường dung lượng tệp cơ sở dữ liệu trên đĩa qua hàm `pg_total_relation_size()`.
   - Thu thập kế hoạch thực thi `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` để đo đạc chính xác số shared hit buffers và thời gian thực thi máy chủ.

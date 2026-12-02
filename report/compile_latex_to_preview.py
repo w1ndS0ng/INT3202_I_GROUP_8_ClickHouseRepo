@@ -212,6 +212,7 @@ def format_latex_text(text, label_to_num, bibitems):
     # Typography escapes before inline code regexes
     text = text.replace('---', '&mdash;').replace('--', '&ndash;')
     text = text.replace('``', '&ldquo;').replace("''", '&rdquo;')
+    text = text.replace(r'\textasciitilde', '&#126;')
     text = text.replace('\\%', '%').replace('\\&', '&amp;').replace('\\_', '_').replace('\\#', '#')
     
     # Process text styling with nesting support
@@ -503,7 +504,8 @@ def compile_latex():
             # Headings
             if l.startswith(r'\chapter*{'):
                 tit, _, _ = extract_braced_arg(l, 'chapter*')
-                res.append(f'<h1 class="latex-chapter" id="conclusion">{format_latex_text(tit, label_to_num, bibitems)}</h1>')
+                hid = "sec-intro" if "MỞ ĐẦU" in tit.upper() else "conclusion"
+                res.append(f'<h1 class="latex-chapter" id="{hid}">{format_latex_text(tit, label_to_num, bibitems)}</h1>')
                 idx += 1
                 continue
 
@@ -721,25 +723,25 @@ def compile_latex():
                 </div>
                 
                 <div class="cover-report-type">
-                    <div class="report-type-sub">BÁO CÁO NGHIÊN CỨU HỌC PHẦN</div>
-                    <div class="report-type-main">HỆ QUẢN TRỊ CƠ SỞ DỮ LIỆU</div>
+                    <div class="report-type-sub">BÁO CÁO CUỐI KỲ HỌC PHẦN</div>
+                    <div class="report-type-main">HỆ QUẢN TRỊ CƠ SỞ DỮ LIỆU (INT3202_I)</div>
                 </div>
                 
                 <div class="cover-rule"></div>
                 
                 <div class="cover-topic-container">
                     <div class="topic-label">ĐỀ TÀI:</div>
-                    <div class="topic-title">KIẾN TRÚC LƯU TRỮ MERGETREE TRONG CLICKHOUSE: GIẢI PHẪU CƠ CHẾ, ĐỐI CHỨNG ĐA HỆ QUẢN TRỊ VÀ ỨNG DỤNG PHÂN TÍCH CLICKSTREAM THỜI GIAN THỰC</div>
+                    <div class="topic-title">NGHIÊN CỨU MERGETREE TRONG CLICKHOUSE: ĐÁNH GIÁ TÁC ĐỘNG CỦA SORTING KEYS, INDEX GRANULARITY, BACKGROUND MERGES VÀ SO SÁNH VỚI POSTGRESQL</div>
                 </div>
                 
                 <div class="cover-meta-box">
                     <div class="meta-row"><strong>Lớp học phần:</strong> INT3202_I (Hệ quản trị Cơ sở dữ liệu &mdash; DBMS)</div>
                     <div class="meta-row"><strong>Giảng viên hướng dẫn:</strong> TS. Nguyễn Thị Cẩm Vân</div>
-                    <div class="meta-row"><strong>Nhóm thực hiện:</strong> INT3202_I_GROUP_8 (Hà &mdash; Tuấn &mdash; Tài)</div>
+                    <div class="meta-row"><strong>Nhóm 8 (INT3202_I_GROUP_8):</strong> Võ Anh Tài (24020303) &mdash; Võ Hoài Anh Tuấn (24020348) &mdash; Nguyễn Thị Ngọc Hà (24020115)</div>
                 </div>
                 
                 <div class="cover-footer-date">
-                    Hà Nội, Tháng 11 / 2026
+                    Hà Nội, 2026
                 </div>
             </div>
         </div>
@@ -747,13 +749,18 @@ def compile_latex():
     '''
 
     # 2.2 FRONT MATTER
-    abs_m = re.search(r'\\addcontentsline\{toc\}\{chapter\}\{Tóm tắt báo cáo \(Abstract\)\}\s*\\begin\{center\}\s*\{\\Large\\textbf\{TÓM TẮT BÁO CÁO \(ABSTRACT\)\}\}\s*\\end\{center\}(.*?)(?=\\newpage|\\phantomsection)', body, re.DOTALL)
+    abs_m = re.search(r'\\addcontentsline\{toc\}\{chapter\}\{Tóm tắt\}\s*\\begin\{center\}\s*\{\\Large\\textbf\{TÓM TẮT\}\}\s*\\end\{center\}(.*?)(?=\\clearpage|\\newpage|\\phantomsection)', body, re.DOTALL)
     abstract_text = abs_m.group(1).strip() if abs_m else ""
     abstract_html = parse_blocks(abstract_text)
     
-    acronym_m = re.search(r'\\addcontentsline\{toc\}\{chapter\}\{Danh mục từ viết tắt\}\s*\\begin\{center\}\s*\{\\Large\\textbf\{DANH MỤC TỪ VIẾT TẮT\}\}\s*\\end\{center\}(.*?)(?=\\newpage|\\listoftables)', body, re.DOTALL)
+    acronym_m = re.search(r'\\addcontentsline\{toc\}\{chapter\}\{Danh mục các ký hiệu và chữ viết tắt\}\s*\\begin\{center\}\s*\{\\Large\\textbf\{DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT\}\}\s*\\end\{center\}(.*?)(?=\\clearpage|\\newpage|\\listoftables)', body, re.DOTALL)
     acronym_text = acronym_m.group(1).strip() if acronym_m else ""
     acronym_html = parse_blocks(acronym_text)
+
+    intro_start = body.find(r'\chapter*{MỞ ĐẦU}')
+    chap1_start = body.find(r'\chapter{TỔNG QUAN VỀ CLICKHOUSE VÀ ĐỊNH VỊ KIẾN TRÚC}')
+    intro_text = body[intro_start:chap1_start] if intro_start != -1 and chap1_start != -1 else ""
+    intro_html = parse_blocks(intro_text)
 
     toc_html_items = []
     for item in toc_items:
@@ -927,6 +934,19 @@ def compile_latex():
     </div>
     
     <!-- CHAPTERS 1 TO 5 -->
+    <div class="latex-page body-page" id="page-intro">
+        <div class="latex-page-header">
+            <span class="header-left">Báo cáo nghiên cứu: Hệ quản trị cơ sở dữ liệu (INT3202)</span>
+            <span class="header-right">Nhóm 8 (Hà &mdash; Tuấn &mdash; Tài) - 2026</span>
+        </div>
+        <div class="latex-page-content">
+            {intro_html}
+        </div>
+        <div class="latex-page-footer">
+            <span class="page-number-arabic">Mở đầu</span>
+        </div>
+    </div>
+
     {''.join(chapter_html_pages)}
     
     <!-- REFERENCES & APPENDIX -->
@@ -1705,6 +1725,7 @@ def compile_latex():
             <a href="#sec-toc" class="sidebar-node lvl-1">Mục lục tổng quan</a>
             <a href="#sec-lot" class="sidebar-node lvl-1">Danh mục bảng ({len(list_of_tables)} bảng)</a>
             <a href="#sec-lof" class="sidebar-node lvl-1">Danh mục hình ({len(list_of_figures)} hình)</a>
+            <a href="#sec-intro" class="sidebar-node lvl-1">Mở đầu</a>
             
             {''.join([f'<a href="#{item["id"]}" class="sidebar-node lvl-{item["level"]}">{item["num"]} {format_latex_text(item["title"], label_to_num, bibitems)}</a>' for item in toc_items])}
             

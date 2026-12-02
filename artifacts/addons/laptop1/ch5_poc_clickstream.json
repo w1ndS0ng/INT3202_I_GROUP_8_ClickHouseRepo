@@ -5,10 +5,10 @@
     "recorded_at": "2026-11-26T18:59:34.098288+00:00",
     "host_machine": "laptop1",
     "hardware": {
-      "cpu": "AMD Ryzen 7 5800H (8 cores / 16 threads, 3.2 - 4.4 GHz)",
-      "ram": "16 GB DDR4-3200",
-      "disk": "Samsung PM981a NVMe 512 GB",
-      "os": "Ubuntu 22.04 LTS on WSL2 (Kernel 5.15.153.1-microsoft-standard-WSL2)"
+      "cpu": "AMD Ryzen AI 7 H 450 (8 cores / 16 threads)",
+      "ram": "15.20 GiB WSL2",
+      "disk": "SSD NVMe 1 TB",
+      "os": "Ubuntu on WSL2"
     }
   },
   "table_5_1_36m_comparison": {
