@@ -25,28 +25,28 @@ Thay vì nạp toàn bộ 105 cột gây nhiễu và lãng phí bộ nhớ khôn
 
 | STT | Tên cột | Kiểu ClickHouse | Kiểu Parquet | C Struct Type | Độ rộng | Ý nghĩa nghiệp vụ trong Clickstream |
 |:---:|:---|:---|:---|:---|:---:|:---|
-| 1 | `EventTime` | `DateTime('UTC')` | `TIMESTAMP_MILLIS` | `uint32_t` | 4 bytes | Thời điểm chính xác phát sinh sự kiện (giây epoch UTC) |
-| 2 | `EventDate` | `Date` | `DATE` | `uint16_t` | 2 bytes | Ngày phát sinh sự kiện (số ngày kể từ 1970-01-01) |
+| 1 | `WatchID` | `Int64` | `INT64` | `int64_t` | 8 bytes | Mã định danh duy nhất của sự kiện truy cập (hit) |
+| 2 | `UserID` | `Int64` | `INT64` | `int64_t` | 8 bytes | Mã định danh duy nhất của người dùng |
 | 3 | `CounterID` | `Int32` | `INT32` | `int32_t` | 4 bytes | Mã định danh website/dịch vụ theo dõi (khóa phân tích chính) |
-| 4 | `UserID` | `Int64` | `INT64` | `int64_t` | 8 bytes | Mã định danh duy nhất của người dùng |
-| 5 | `ClientIP` | `Int32` | `INT32` | `int32_t` | 4 bytes | Địa chỉ IPv4 của máy trạm người dùng |
+| 4 | `EventDate` | `Date` | `DATE` | `uint16_t` | 2 bytes | Ngày phát sinh sự kiện (số ngày kể từ 1970-01-01) |
+| 5 | `EventTime` | `DateTime('UTC')` | `TIMESTAMP` | `uint32_t` | 4 bytes | Thời điểm chính xác phát sinh sự kiện (giây epoch UTC) |
 | 6 | `RegionID` | `Int32` | `INT32` | `int32_t` | 4 bytes | Mã định danh khu vực địa lý/quốc gia của người dùng |
-| 7 | `JavaEnable` | `Int8` | `INT32` (ép kiểu) | `int8_t` | 1 byte | Trình duyệt có kích hoạt Java hay không (0 hoặc 1) |
-| 8 | `GoodEvent` | `Int8` | `INT32` (ép kiểu) | `int8_t` | 1 byte | Cờ đánh dấu sự kiện hợp lệ (không phải bot độc hại) |
-| 9 | `ResolutionWidth` | `Int16` | `INT32` (ép kiểu) | `int16_t` | 2 bytes | Độ phân giải chiều ngang màn hình thiết bị (pixel) |
-| 10 | `ResolutionHeight`| `Int16` | `INT32` (ép kiểu) | `int16_t` | 2 bytes | Độ phân giải chiều dọc màn hình thiết bị (pixel) |
-| 11 | `AdvEngineID` | `Int8` | `INT32` (ép kiểu) | `int8_t` | 1 byte | Mã mạng lưới quảng cáo chuyển hướng người dùng |
-| 12 | `HitColor` | `Int8` | `INT32` (ép kiểu) | `int8_t` | 1 byte | Độ sâu màu sắc hiển thị của màn hình thiết bị |
+| 7 | `AdvEngineID` | `Int16` | `INT16` | `int16_t` | 2 bytes | Mã mạng lưới quảng cáo chuyển hướng người dùng |
+| 8 | `IsRefresh` | `Int16` | `INT16` | `int16_t` | 2 bytes | Cờ đánh dấu sự kiện tải lại trang (refresh) |
+| 9 | `ResolutionWidth` | `Int16` | `INT16` | `int16_t` | 2 bytes | Độ phân giải chiều ngang màn hình thiết bị (pixel) |
+| 10 | `ResolutionHeight`| `Int16` | `INT16` | `int16_t` | 2 bytes | Độ phân giải chiều dọc màn hình thiết bị (pixel) |
+| 11 | `DontCountHits` | `Int16` | `INT16` | `int16_t` | 2 bytes | Cờ loại trừ sự kiện khỏi bộ đếm lượt truy cập |
+| 12 | `ResponseEndTiming` | `Int32` | `INT32` | `int32_t` | 4 bytes | Thời điểm kết thúc phản hồi trang phía trình duyệt (ms) |
 
 ### 2.2. Tính toán độ rộng dòng vật lý (RowBinary Format)
 Khi tuần tự hóa luồng dữ liệu sang định dạng nhị phân nguyên bản `RowBinary` của ClickHouse:
-$$\text{Độ rộng 1 dòng} = 4 + 2 + 4 + 8 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1 = 44\text{ bytes}$$
+$$\text{Độ rộng 1 dòng} = 8 + 8 + 4 + 2 + 4 + 4 + 2 + 2 + 2 + 2 + 2 + 4 = 44\text{ bytes}$$
 
 Đặc điểm kỹ thuật quan trọng:
 - Toàn bộ 12 cột đều là kiểu dữ liệu có độ rộng cố định (Fixed-width primitives), hoàn toàn **không có cột chuỗi biến thiên (String) hay Nullable**, loại bỏ hoàn toàn chi phí lưu trữ mảng byte offset hoặc mảng mặt nạ null.
 - Kích thước này được kiểm chứng nghiêm ngặt qua unit test `test_schema_and_identifiers` trong `tests/test_core.py`.
 - Tổng dung lượng nhị phân thô chưa nén của 30 triệu dòng là:
-  $$30.000.000 \times 44\text{ bytes} = 1.320.000.000\text{ bytes} \approx 1.229,33\text{ MiB}$$
+  $$30.000.000 \times 44\text{ bytes} = 1.320.000.000\text{ bytes} \approx 1.258,85\text{ MiB} \text{ (} 1,23\text{ GiB)}$$
 
 ---
 
@@ -70,8 +70,8 @@ Tệp RowBinary (chưa nén):
 - Tổng 30 shard: 1.320.000.000 bytes (~1,23 GiB).
 
 Tệp Parquet (nén ZSTD gốc):
-- Dao động từ 85.766.533 bytes (~81,79 MiB cho hits_20) đến 230.595.491 bytes (~219,91 MiB cho hits_2).
-- Tổng dung lượng 30 tệp Parquet tải về: ~4,2 GiB.
+- Dao động từ 79.775.901 bytes (~76,08 MiB cho `hits_22`) đến 362.954.325 bytes (~346,14 MiB cho `hits_51`).
+- Tổng dung lượng 30 tệp Parquet tải về: 4.711.867.682 bytes (~4,39 GiB).
 ```
 
 ---
@@ -122,9 +122,9 @@ Mọi bản ghi xuất hiện trong tập 1M đều xuất hiện trong tập 3M
 | `sample_1m.rowbinary` | 1.000.000 | 44.000.000 | Được khóa trong `hits30m.lock.json` |
 | `sample_3m.rowbinary` | 3.000.000 | 132.000.000 | Được khóa trong `hits30m.lock.json` |
 | `sample_10m.rowbinary` | 10.000.000 | 440.000.000 | Được khóa trong `hits30m.lock.json` |
-| `hits_0.rowbinary` | 1.000.000 | 44.000.000 | `e5bb5fc03bf6f80928a6fcfce31ee69efdb3874384b655da03b41dff722da51d` |
-| `hits_1.rowbinary` | 1.000.000 | 44.000.000 | `f87ef9386c1ee0c776c123ea3900caebc3c3a4f664a78cb4be3a30a84e311a2f` |
-| `hits_2.rowbinary` | 1.000.000 | 44.000.000 | `64e3be0a4f5fba5fa30a7d206f7bbab3ea0ee7bf9ff3702a0a3fe627df2fbc53` |
+| `hits_0.rowbinary` | 1.000.000 | 44.000.000 | `0497f19c7c7c8f6d60e39250180bb6216c80de7e22e855b6474a9fdea18cfdaa` |
+| `hits_1.rowbinary` | 1.000.000 | 44.000.000 | `17ba6a82f172b35903761b279eb5a50da6cc0c4b27e1c339fecf34fa85aaaf5c` |
+| `hits_2.rowbinary` | 1.000.000 | 44.000.000 | `4cdd7c9ea44bf9880392946d8857c95a539cc70bdabb3e3d8ecc1dedb63d8f1d` |
 
 ### 5.2. Thuật toán kiểm tra Fingerprint nhị phân
 Quy trình chuyển đổi từ Parquet sang RowBinary sử dụng thuật toán kiểm định dấu vân tay dữ liệu (Fingerprinting):
@@ -140,21 +140,21 @@ Quy trình chuyển đổi từ Parquet sang RowBinary sử dụng thuật toán
 Dựa trên phân tích phân bố tại `manifests/hits30m.profile.json`, các giá trị lọc (literals) trong các kịch bản truy vấn $W0..W4$ được xác định cụ thể như sau:
 
 ### 6.1. Phân bố cột thời gian (`EventDate`)
-- Toàn bộ dữ liệu nằm trong khoảng thời gian từ **2013-07-01 đến 2013-07-31**.
+- Toàn bộ dữ liệu nằm trong khoảng thời gian từ **2013-07-02 đến 2013-07-31** (`17` ngày phân biệt).
 - Khoảng lọc của truy vấn $W2$ và $W3$:
   $$\text{EventDate} \in [2013-07-15, 2013-07-23)$$
-- Tỷ lệ dữ liệu rơi vào khoảng 8 ngày này chiếm khoảng **47,9%** tổng số bản ghi của toàn tập dữ liệu.
+- Tỷ lệ dữ liệu khớp khoảng 8 ngày này đạt đúng **11.464.429 dòng** (**38,21%**) trên tập 30M.
 
 ### 6.2. Phân bố cột định danh website (`CounterID`)
 - Cột `CounterID` có tính chất phân bố Pareto cực mạnh: một số ít website lớn chiếm phần lớn lưu lượng truy cập.
 - `CounterID = 3258` được lựa chọn làm tham số lọc cho truy vấn $W1$ và $W3$:
-  - Trong tập 1M: Chiếm khoảng 1.638 bản ghi (~0,16%).
-  - Trong tập 30M: Chiếm đúng **49.152 bản ghi** (~0,164%).
-- Độ chọn lọc cao (Selectivity = 0,16%) biến `CounterID = 3258` thành điều kiện kiểm tra lý tưởng cho khả năng cắt tỉa của chỉ mục thưa (Sparse Index).
+  - Trong tập 1M: Khớp **1.294 bản ghi** (~0,13%).
+  - Trong tập 30M: Khớp **38.841 bản ghi** (~0,13%; trên bảng $K1$ với $g = 8.192$, hệ thống đọc 6 marks = **49.152 dòng** do độ thô granule).
+- Độ chọn lọc cao (~0,13%) biến `CounterID = 3258` thành điều kiện kiểm tra lý tưởng cho khả năng cắt tỉa của chỉ mục thưa (Sparse Index).
 
 ### 6.3. Phân bố cột khu vực địa lý (`RegionID`)
-- `RegionID = 225` được chọn làm tham số lọc cho truy vấn $W4$:
-  - Chiếm khoảng 338.210 dòng trong tập 30M (~1,13%).
+- `RegionID = 229` được chọn làm tham số lọc cho truy vấn $W4$:
+  - Khớp **6.185.519 dòng** trong tập 30M (~**20,62%**; pilot 1M khớp 205.725 dòng ở E2 / 205.892 dòng ở E1).
   - Do `RegionID` hoàn toàn **không nằm trong bất kỳ khóa sắp xếp nào** ($K0, K1, K2$), nó đóng vai trò biến kiểm soát độc lập (negative control) để đo lường chi phí quét đầy đủ trên bộ lọc ngoài khóa.
 
 ---

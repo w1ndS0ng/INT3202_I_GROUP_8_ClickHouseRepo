@@ -104,7 +104,7 @@ Nghiệm thu toàn bộ hồ sơ đo đạc chính thức (`main01`) được th
 
 ## 7. NGHIỆM THU BỘ TÀI LIỆU VÀ BÁO CÁO HỌC PHẦN
 
-- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương, 38 bảng số liệu, 14 biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
+- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương (55 trang), 36 bảng số liệu, 15 hình và biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
 - **Mã nguồn LaTeX**: Tệp [report/main.tex](../report/main.tex) biên dịch hoàn hảo với XeLaTeX và pdfLaTeX.
 - **Bản xem trước HTML**: Tệp [report/preview.html](../report/preview.html) hiển thị hoàn hảo giao diện học thuật.
 - **Bộ 4 tài liệu bổ sung**:

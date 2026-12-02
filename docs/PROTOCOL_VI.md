@@ -13,13 +13,13 @@ Giao thức này quy định thiết kế đối chứng, tập dữ liệu, cá
 
 ### 1.1. Nguyên tắc cô lập biến (Isolation of Variables)
 - **Tách biệt pha ghi và pha đọc**: Khi khảo sát hiệu năng truy vấn $SELECT$ (E1, E2), toàn bộ dữ liệu phải được hợp nhất thành **1 active Wide part duy nhất** (`active_parts = 1`) để loại bỏ hoàn toàn nhiễu do phân mảnh dữ liệu. Khi khảo sát quá trình ghi $INSERT$ (E3), cơ chế hợp nhất nền tự nhiên (*background merges*) được giữ nguyên bản, không can thiệp bằng lệnh cưỡng bức `OPTIMIZE FINAL` hay `STOP MERGES`.
-- **Cố định môi trường phần mềm**: ClickHouse `26.10.3.7`, PostgreSQL `18.6`, DuckDB `2.0.1`, Python `>= 3.10` trên nền tảng Ubuntu/WSL2.
+- **Cố định môi trường phần mềm**: ClickHouse `26.10.3.7` (E2/E3) & `26.10.4.207` (E1/mở rộng), PostgreSQL `18.6`, DuckDB `2.0.1`, Python `>= 3.10` trên nền tảng Ubuntu/WSL2.
 - **Vô hiệu hóa các cơ chế tối ưu hóa phụ trợ**:
-  - Tắt toàn bộ bộ nhớ đệm: `use_query_cache = 0`, `query_plan_enable_optimizations = 0`.
-  - Tắt tối ưu hóa điều kiện tự động: `enable_early_constant_folding = 0`.
-  - Tắt chỉ mục nhảy bước và chiếu trước: `use_skip_indexes = 0`, `optimize_use_projections = 0`.
-  - Tắt cơ chế đọc theo thứ tự: `optimize_read_in_order = 0`, `optimize_aggregation_in_order = 0`.
-  - Khống chế tài nguyên: `max_threads = 4`, `max_insert_threads = 1`, `max_memory_usage = 2000000000` (~2 GB RAM).
+  - Tắt toàn bộ bộ nhớ đệm: `use_query_cache = 0`, `use_query_condition_cache = 0`.
+  - Tắt chỉ mục nhảy bước: `use_skip_indexes = 0`, `use_skip_indexes_on_data_read = 0`.
+  - Tắt đẩy lọc và đếm tối ưu: `optimize_move_to_prewhere = 0`, `optimize_trivial_count_query = 0`.
+  - Tắt cơ chế đọc/gom theo thứ tự: `optimize_read_in_order = 0`, `optimize_aggregation_in_order = 0`.
+  - Khống chế tài nguyên: `max_threads = 4`, `max_insert_threads = 1`, `max_memory_usage = 2000000000` (~1,86 GiB RAM).
 
 ---
 
@@ -43,7 +43,7 @@ Các truy vấn đều sử dụng chung phép tính tổng hợp `SELECT count(
 | **W1** | `WHERE CounterID = 3258` | Phù hợp cột đầu khóa $K1$, kiểm tra tìm kiếm nhị phân | Cắt tỉa cực đại trên $K1$ (> 99%), kém hơn trên $K2$ |
 | **W2** | `WHERE EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Phù hợp cột đầu khóa $K2$, lọc phạm vi tuần | Cắt tỉa tốt hơn trên $K2$ (~61%) so với $K1$ (~52%) |
 | **W3** | `WHERE CounterID = 3258 AND EventDate >= '2013-07-15' AND EventDate < '2013-07-23'` | Lọc kết hợp 2 cột, kiểm tra tiền tố phức hợp | Cắt tỉa sâu nhất trên $K1$ (> 99,9%) |
-| **W4** | `WHERE RegionID = 225` | Đối chứng tiêu cực (Negative control) ngoài khóa | Buộc full-scan trên cả $K0, K1, K2$ để đo baseline lọc |
+| **W4** | `WHERE RegionID = 229` | Đối chứng tiêu cực (Negative control) ngoài khóa | Buộc full-scan trên cả $K0, K1, K2$ để đo baseline lọc |
 
 ---
 

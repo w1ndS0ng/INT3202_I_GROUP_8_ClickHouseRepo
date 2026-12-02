@@ -55,14 +55,14 @@ clickhouse-mergetree-study/
 │   ├── hits30m.e3.lock.json    # Khóa SHA-256 đợt đo nạp E3
 │   └── README.md               # Quản lý manifest và quy trình xác thực
 ├── report/                     # Báo cáo học thuật LaTeX và tài liệu tổng kết
-│   ├── Nhom8_..._BaoCao.pdf    # Bản báo cáo khoa học hoàn chỉnh (54 trang chuẩn UET)
+│   ├── Nhom8_..._BaoCao.pdf    # Bản báo cáo khoa học hoàn chỉnh (55 trang chuẩn UET)
 │   ├── main.tex                # Mã nguồn LaTeX báo cáo khoa học chính thức
 │   ├── preview.html            # Bản xem trước HTML trực quan
 │   ├── compile_latex_to_preview.py # Trình biên dịch LaTeX sang HTML độc lập
 │   ├── chapters/               # Các chương báo cáo dạng module (01 đến 05)
 │   ├── tables/                 # Bảng số liệu LaTeX xuất tự động
 │   ├── uet_logo.png            # Logo Đại học Công nghệ (VNU-UET)
-│   └── fig*.png                # Hệ thống 14 biểu đồ và sơ đồ kiến trúc
+│   └── fig*.png                # Hệ thống 15 hình và biểu đồ khoa học
 ├── results/                    # Dữ liệu thô thu thập từ các lần chạy benchmark
 │   └── ha/laptop1/main01/      # Kết quả chi tiết lượt chạy chính của thành viên Hà
 ├── artifacts/                  # Kết quả đã được kiểm định chính thức
@@ -136,13 +136,14 @@ flowchart TD
   - Tải 30 phân đoạn dữ liệu chuẩn từ nguồn ClickBench hits gốc (tệp Parquet nén zstd).
   - Trích xuất chính xác 12 cột số/ngày/giờ được quy định trong `configs/protocol.json`.
   - Chuyển đổi luồng byte nhị phân sang định dạng `RowBinary` chuẩn hóa của ClickHouse với độ rộng cố định **đúng 44 byte/dòng**:
-    - `EventTime`: 4 byte (Unix epoch UTC).
-    - `EventDate`: 2 byte (Epoch day).
-    - `CounterID`: 4 byte (`Int32`).
+    - `WatchID`: 8 byte (`Int64`).
     - `UserID`: 8 byte (`Int64`).
-    - `ClientIP`: 4 byte (`Int32`).
+    - `CounterID`: 4 byte (`Int32`).
+    - `EventDate`: 2 byte (`Date` — Epoch day).
+    - `EventTime`: 4 byte (`DateTime('UTC')` — Unix epoch UTC).
     - `RegionID`: 4 byte (`Int32`).
-    - Các cờ nhị phân và mã số: `JavaEnable` (1 byte), `GoodEvent` (1 byte), `ResolutionWidth` (2 byte), `ResolutionHeight` (2 byte), `AdvEngineID` (1 byte), `HitColor` (1 byte).
+    - 5 cờ / kích thước `Int16` (2 byte mỗi cột): `AdvEngineID`, `IsRefresh`, `ResolutionWidth`, `ResolutionHeight`, `DontCountHits`.
+    - `ResponseEndTiming`: 4 byte (`Int32`).
 - **Thuật toán lấy mẫu hệ thống lồng nhau (Nested Systematic Sampling)**:
   - Để đảm bảo tính lồng nhau hoàn hảo ($1M \subset 3M \subset 10M \subset 30M$) và phân bố đồng đều trên toàn bộ 30 shard mà không phụ thuộc vào bộ sinh số ngẫu nhiên:
     $$\text{Tập 1M} = \{ r \mid \text{global\_row\_index}(r) \pmod{30} < 1 \}$$
@@ -219,13 +220,13 @@ Ngoài runner lõi, repository bổ sung 5 kịch bản thực nghiệm chuyên 
 - **Mục tiêu**: Giải phẫu sâu các tính năng vật lý nâng cao của ClickHouse MergeTree:
   1. Đánh giá hiệu quả của **Chỉ mục Bỏ qua (Skipping Indexes)**: Tạo bảng với `minmax` và `bloom_filter` trên cột `RegionID`. So sánh khả năng cắt tỉa khi truy vấn trên cột không nằm ở tiền tố khóa ($W4$).
   2. Đánh giá tính năng **Phép chiếu (Projections)**: Tạo bảng có `PROJECTION` được sắp xếp tối ưu theo `RegionID`. Đo lường tốc độ tăng tốc khi ClickHouse tự động chuyển hướng truy vấn sang bản chiếu con.
-  3. Kiểm chứng cơ chế **Tràn đĩa khi cạn kiệt bộ nhớ (External Memory Spill)**: Ép giới hạn bộ nhớ `max_memory_usage = 200000000` (~190 MiB) và kích hoạt `max_bytes_before_external_group_by`, chứng minh năng lực hoàn thành truy vấn của ClickHouse bằng cách chuyển các khối gom nhóm tạm xuống đĩa thay vì gây lỗi bộ nhớ (`Out of Memory`).
+  3. Kiểm chứng cơ chế **Tràn đĩa khi cạn kiệt bộ nhớ (External Memory Spill)**: Chạy đối chứng giới hạn bảo vệ `max_memory_usage = 80000000` (~76,29 MiB, tắt spill $\to$ gặp lỗi `MEMORY_LIMIT_EXCEEDED` ở 77,62 MiB), sau đó bật `max_bytes_before_external_group_by = 60000000` (cùng `max_memory_usage = 350000000`), chứng minh ClickHouse hoàn tất truy vấn trên 10 triệu dòng (đỉnh RAM `144,7 MiB`, 33 tệp tạm trên đĩa) bằng cách chuyển khối gom nhóm tạm xuống đĩa thay vì sập lỗi bộ nhớ.
 - **Đầu ra**: Tệp `chapter-3/3.6.6/results/mergetree_features_ver1.json` và `artifacts/addons/laptop1/mergetree_features.json`.
 
 ### 4.3. `scripts/exp_ch5_compact_wide_and_final.py`
 - **Mục tiêu**: Kiểm chứng thực nghiệm PoC Chương 5 — Hệ thống phân tích Clickstream thời gian thực:
-  1. **Chuyển dịch phân đoạn từ Compact sang Wide**: Bơm 20 lô dữ liệu vi mô (micro-batches) liên tục mỗi 500 ms (tương ứng tải 10.000 sự kiện/giây) vào bảng trạng thái tiền tổng hợp dưới áp lực **16 luồng đọc đồng thời**. Đo lường độ trễ đọc và chu kỳ chuyển đổi từ Compact Part sang Wide Part khi kích thước vượt ngưỡng `min_bytes_for_wide_part = 10 MiB`.
-  2. **Đo lường chi phí ép `FINAL` trong ReplacingMergeTree**: So sánh truy vấn phân tích tài chính giữa việc gom nhóm chủ động (`sumIf(...)`) trên `AggregatingMergeTree` so với việc dùng mệnh đề `FINAL` trên bảng `ReplacingMergeTree` có 5% dữ liệu cập nhật/loại trùng. Chứng minh mệnh đề `FINAL` làm tăng thời gian truy vấn lên gấp 3,8× và gây áp lực CPU lớn do phải giải mã và trộn phân đoạn tại thời điểm đọc.
+  1. **Chuyển dịch phân đoạn từ Compact sang Wide**: Bơm 20 lô dữ liệu vi mô (micro-batches) liên tục mỗi 500 ms vào bảng trạng thái dưới áp lực **16 luồng đọc đồng thời**, quan sát các batch `Compact` (`~25,4 KiB/part`) hợp nhất dần cùng các `Wide` part kích thước lớn (`81,3 MB` tổng part cuối, `p95` đọc giữ ở `35,67 ms`).
+  2. **Đo lường chi phí `FINAL` trong ReplacingMergeTree**: Đo trên bảng `ReplacingMergeTree` 2 parts (`1,8M` dòng, 5% cập nhật) cho thấy truy vấn lọc hẹp `page_id = 42` tăng độ trễ từ `8,53 ms` lên `9,98 ms` (`1,17×`), còn truy vấn quét toàn bảng `1,8M` dòng dùng `FINAL` mất tới **`51,12 ms`** (`p95 = 94,22 ms`) do phải giải mã và trộn loại trùng lúc đọc — khẳng định ưu thế của cộng dồn gia tăng trên `AggregatingMergeTree`.
 - **Đầu ra**: Tệp `chapter-5/5.3/results/ch5_compact_wide_final_ver1.json` và `artifacts/addons/laptop1/ch5_compact_wide_final.json`.
 
 ### 4.4. `scripts/exp_ch5_poc_clickstream.py`

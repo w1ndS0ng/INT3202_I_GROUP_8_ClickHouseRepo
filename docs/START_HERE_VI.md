@@ -143,9 +143,9 @@ python3 scripts/exp_ch5_compact_wide_and_final.py
 ## 7. BƯỚC 6: XEM BÁO CÁO VÀ CHUẨN BỊ DEMO
 
 1. **Xem Báo cáo Trực quan (HTML Preview)**:
-   Mở tệp [report/preview.html](../report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 14 hình ảnh biểu đồ.
+   Mở tệp [report/preview.html](../report/preview.html) trực tiếp trên trình duyệt để theo dõi đầy đủ nội dung báo cáo với giao diện chuẩn mực, công thức toán học và 15 hình và biểu đồ.
 2. **Xem Báo cáo Khoa học Chính thức (PDF)**:
-   Mở tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) (phiên bản bảo vệ chính thức 54 trang chuẩn UET).
+   Mở tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) (phiên bản bảo vệ chính thức 55 trang chuẩn UET).
 3. **Mã nguồn LaTeX Báo cáo**:
    Mở tệp [report/main.tex](../report/main.tex) để biên dịch bằng XeLaTeX hoặc nén đưa lên Overleaf.
 4. **Thực hành Kịch bản Demo Trực tiếp**:

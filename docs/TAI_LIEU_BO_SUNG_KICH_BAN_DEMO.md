@@ -158,13 +158,13 @@ python3 scripts/study.py status
    ```
    *Kết quả*: Đọc **28 marks** (thay vì 6 marks) do `CounterID` đứng sau `EventDate`, buộc ClickHouse phải dùng thuật toán Generic Exclusion Search trên từng ngày, làm tăng thời gian lên 5.09 ms.
 
-5. **Trình diễn truy vấn W4 (Lọc ngoài khóa: `RegionID = 225`)**:
+5. **Trình diễn truy vấn W4 (Lọc ngoài khóa: `RegionID = 229`)**:
    ```bash
    clickhouse-client --config-file="$CH_CONFIG" --database="mtr_ha_laptop1_main01" --query="
    EXPLAIN indexes = 1 
    SELECT count(), sum(ResolutionWidth) 
    FROM keys_30m_k1 
-   WHERE RegionID = 225;
+   WHERE RegionID = 229;
    "
    ```
    *Kết quả*: Đọc `3663/3663` granules (Pruning = 0.00%, thời gian ~44 ms). Minh chứng thực tế: Nếu điều kiện lọc không nằm trong Sorting Key, MergeTree buộc phải quét toàn bộ cột đó từ đĩa.
@@ -185,12 +185,12 @@ python3 scripts/study.py status
    WHERE database = 'mtr_tuan_wsl_xeon_main01' AND table LIKE 'granularity_30m_%' AND active = 1;
    ```
    *Bảng số liệu đối chứng hiển thị*:
-   - `granularity_30m_g2048`: 14.652 marks, chỉ mục RAM chiếm **85 KiB**, tệp marks chiếm 2,4 MiB.
-   - `granularity_30m_g8192`: 3.663 marks, chỉ mục RAM chiếm **21 KiB**, tệp marks chiếm 600 KiB.
-   - `granularity_30m_g32768`: 916 marks, chỉ mục RAM chỉ chiếm **5,3 KiB**, tệp marks chiếm 150 KiB.
+   - `granularity_30m_g2048`: **14.649 marks**, chỉ mục RAM chiếm **85,8 KiB** (`87.894 B`), tệp marks trên đĩa chiếm **245,2 KiB** (`251.092 B`).
+   - `granularity_30m_g8192`: **3.663 marks**, chỉ mục RAM chiếm **21,5 KiB** (`21.978 B`), tệp marks trên đĩa chiếm **100,6 KiB** (`103.008 B`).
+   - `granularity_30m_g32768`: **916 marks**, chỉ mục RAM chỉ chiếm **5,4 KiB** (`5.496 B`), tệp marks trên đĩa chiếm **32,4 KiB** (`33.161 B`).
 
 2. **Chạy truy vấn W1 trên g2048 vs g8192**:
-   - Trên $g = 2048$: Số dòng đọc giảm từ 49.152 dòng xuống 45.056 dòng (cắt tỉa chính xác hơn).
+   - Trên $g = 2048$: Số dòng đọc giảm từ **49.152 dòng** xuống **40.960 dòng** (`20 × 2.048`, cắt tỉa chính xác hơn).
    - Tuy nhiên thời gian truy vấn hầu như tương đương (hoặc thậm chí chậm hơn vài phần trăm) do chi phí giải nén overhead và kích thước mảng marks lớn hơn.
    - *Kết luận*: Granule quá nhỏ gây lãng phí bộ nhớ và I/O quản lý marks mà không mang lại lợi ích tương xứng cho các truy vấn phân tích quy mô lớn.
 

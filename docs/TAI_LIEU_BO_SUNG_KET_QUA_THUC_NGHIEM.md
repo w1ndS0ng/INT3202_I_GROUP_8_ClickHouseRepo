@@ -13,13 +13,12 @@
 
 ### 1.1. Bảng cấu hình môi trường đo đạc
 
-| Thành phần thông số | Máy đo E1 (laptop1 — Hà) | Máy đo E2 (wsl_xeon — Tuấn) | Máy đo E3 (laptop_i5 — Tài) |
+| Thành phần thông số | Máy đo E1 (`laptop1` — Hà) | Máy đo E2 (`wsl_xeon` — Tuấn) | Máy đo E3 (`laptop_i5` — Tài) |
 |:---|:---|:---|:---|
-| **Bộ xử lý (CPU)** | AMD Ryzen 7 5800H (8C/16T, 3.2–4.4 GHz) | Intel Xeon Silver 4210R (10C/20T, 2.4–3.2 GHz) | Intel Core i5-1135G7 (4C/8T, 2.4–4.2 GHz) |
-| **Bộ nhớ (RAM)** | 16 GB DDR4-3200 (Khả dụng: 12 GiB) | 32 GB DDR4-2400 ECC (Khả dụng: 24 GiB) | 16 GB LPDDR4x-4267 (Khả dụng: 12 GiB) |
-| **Ổ cứng lưu trữ** | SSD NVMe Samsung PM981a 512 GB (PCIe 3.0) | SSD Enterprise Intel D3-S4510 960 GB (SATA) | SSD NVMe Kioxia 512 GB (PCIe 3.0) |
-| **Hệ điều hành** | WSL2 Ubuntu 22.04 LTS (Kernel 5.15) | WSL2 Ubuntu 22.04 LTS (Kernel 5.15) | WSL2 Ubuntu 22.04 LTS (Kernel 5.15) |
-| **Bản dựng ClickHouse**| `26.10.3.7` (Official Linux x86_64 build) | `26.10.3.7` (Official Linux x86_64 build) | `26.10.3.7` (Official Linux x86_64 build) |
+| **Bộ xử lý (CPU)** | AMD Ryzen AI 7 H 450 (8c/16t) | Intel Xeon E-2176M, 2,70 GHz (6c/12t) | Intel Core i5-11400H (6c/12t) |
+| **Bộ nhớ (RAM WSL2)** | 15,20 GiB | 15,38 GiB (không giới hạn) | 5,65 GiB |
+| **HĐH / Ổ cứng lưu trữ** | Ubuntu WSL2; SSD NVMe 1 TB | Win 11 / Ubuntu 26.04.1 WSL2 (VHDX 125,2 GiB trống) | Ubuntu WSL2; SSD NVMe |
+| **Bản dựng ClickHouse**| `26.10.4.207` Stable | `26.10.3.7` Stable | `26.10.3.7` Stable |
 | **Phân công sở hữu** | Đo E1 (Sorting Keys) & Calibration | Đo E2 (Index Granularity) | Đo E3 (Batch Ingestion & Merges) |
 
 ### 1.2. Các thông số hệ quản trị được kiểm soát cố định
@@ -42,35 +41,30 @@ Thực nghiệm E1 đánh giá sự tương tác giữa ba biến thể cấu tr
 
 ### 2.1. Bảng số liệu chi tiết trên tập kiểm chứng toàn phần 30 triệu dòng (30M)
 
-| Mã Case | Khóa | Phân vị Trung vị Client (ms) | IQR (ms) | Phân vị Trung vị Server (ms) | Số dòng quét (read_rows) | Số Marks chọn / Tổng | Tỷ lệ cắt tỉa (Pruning) | Hệ số tăng tốc (Speedup) |
+| Mã Case | Khóa | Phân vị Trung vị Client (ms) | IQR (ms) | Phân vị Trung vị Server (ms) | Số dòng quét (`read_rows`) | Số Marks chọn / Tổng | Tỷ lệ cắt tỉa (Pruning) | Hệ số tăng tốc (Speedup) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **W0 (Full Scan)** | $K0$ | 21,40 | 2,12 | 19,85 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
-| **W0 (Full Scan)** | $K1$ | 20,93 | 0,51 | 19,42 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,02× |
-| **W0 (Full Scan)** | $K2$ | 21,59 | 0,62 | 20,11 | 30.000.000 | 3.663 / 3.663 | 0,00% | 0,99× |
-| **W1 (Lọc CounterID)** | $K0$ | 26,94 | 2,18 | 25,12 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
-| **W1 (Lọc CounterID)** | $K1$ | **3,47** | **0,38** | **2,85** | **49.152** | **6 / 3.663** | **99,84%** | **7,76×** |
-| **W1 (Lọc CounterID)** | $K2$ | 5,09 | 0,59 | 4,31 | 222.080 | 28 / 3.663 | 99,24% | 5,29× |
-| **W2 (Lọc Tuần)** | $K0$ | 28,83 | 0,54 | 27,04 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
-| **W2 (Lọc Tuần)** | $K1$ | 20,87 | 1,02 | 19,25 | 14.377.856 | 1.756 / 3.663 | 52,06% | 1,38× |
-| **W2 (Lọc Tuần)** | $K2$ | **15,47** | **0,73** | **14,18** | **11.468.800** | **1.400 / 3.663** | **61,78%** | **1,86×** |
-| **W3 (Lọc Kết hợp)** | $K0$ | 31,03 | 2,31 | 29,22 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
-| **W3 (Lọc Kết hợp)** | $K1$ | **4,17** | **1,28** | **3,52** | **16.384** | **2 / 3.663** | **99,95%** | **7,44×** |
-| **W3 (Lọc Kết hợp)** | $K2$ | 4,87 | 0,87 | 4,19 | 40.960 | 5 / 3.663 | 99,86% | 6,37× |
-| **W4 (Lọc ngoài khóa)**| $K0$ | 44,19 | 3,62 | 42,15 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
-| **W4 (Lọc ngoài khóa)**| $K1$ | 43,53 | 3,28 | 41,80 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,02× |
-| **W4 (Lọc ngoài khóa)**| $K2$ | 44,75 | 3,51 | 42,90 | 30.000.000 | 3.663 / 3.663 | 0,00% | 0,99× |
+| **W0 (Full Scan)** | $K0$ | 21,40 | 2,05 | 20,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
+| **W0 (Full Scan)** | $K1$ | 20,93 | 0,52 | 20,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,02× |
+| **W0 (Full Scan)** | $K2$ | 21,59 | 0,57 | 20,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 0,99× |
+| **W1 (Lọc CounterID)** | $K0$ | 26,94 | 2,18 | 26,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
+| **W1 (Lọc CounterID)** | $K1$ | **3,47** | **0,35** | **2,0** | **49.152** | **6 / 3.663** | **99,84%** | **7,76×** |
+| **W1 (Lọc CounterID)** | $K2$ | 5,09 | 0,56 | 4,0 | 222.080 | 28 / 3.663 | 99,24% | 5,29× |
+| **W2 (Lọc Tuần)** | $K0$ | 28,83 | 0,50 | 27,5 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
+| **W2 (Lọc Tuần)** | $K1$ | 20,87 | 1,04 | 20,0 | 14.377.856 | 1.756 / 3.663 | 52,06% | 1,38× |
+| **W2 (Lọc Tuần)** | $K2$ | **15,47** | **0,70** | **14,0** | **11.468.800** | **1.400 / 3.663** | **61,78%** | **1,86×** |
+| **W3 (Lọc Kết hợp)** | $K0$ | 31,03 | 2,32 | 30,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
+| **W3 (Lọc Kết hợp)** | $K1$ | **4,17** | **1,27** | **3,0** | **16.384** | **2 / 3.663** | **99,95%** | **7,44×** |
+| **W3 (Lọc Kết hợp)** | $K2$ | 4,87 | 0,89 | 3,5 | 40.960 | 5 / 3.663 | 99,86% | 6,37× |
+| **W4 (Lọc ngoài khóa)**| $K0$ | 44,19 | 3,64 | 43,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,00× (Baseline) |
+| **W4 (Lọc ngoài khóa)**| $K1$ | 43,53 | 3,30 | 42,0 | 30.000.000 | 3.663 / 3.663 | 0,00% | 1,02× |
+| **W4 (Lọc ngoài khóa)**| $K2$ | 44,75 | 3,54 | 43,5 | 30.000.000 | 3.663 / 3.663 | 0,00% | 0,99× |
 
 ### 2.2. Kiểm định thống kê phi tham số Mann-Whitney U Test
-Để chứng minh sự cải thiện độ trễ của $K1$ so với $K0$ trên truy vấn $W1$ là có ý nghĩa thống kê và không phải do biến động ngẫu nhiên:
-- **Cặp đối chứng $K1$ vs $K0$ (Workload $W1$, $n = 10$ mỗi nhóm)**:
-  - Giá trị thống kê kiểm định: $U = 0,0$.
-  - Mức ý nghĩa thống kê: $p = 0,00002$ ($p < 0,001$).
-  - **Kết luận**: Bác bỏ dứt khoát giả thuyết không $H_0$. Khóa $K1$ mang lại hiệu quả tăng tốc vượt trội có ý nghĩa thống kê tuyệt đối.
-- **Cặp đối chứng $K2$ vs $K0$ (Workload $W2$)**: $U = 0,0$, $p = 0,00002$.
-- **Cặp đối chứng $K1$ vs $K0$ (Workload $W4$ — Biến kiểm soát ngoài khóa)**:
-  - Giá trị thống kê kiểm định: $U = 48,0$.
-  - Mức ý nghĩa thống kê: $p = 0,887$ ($p > 0,05$).
-  - **Kết luận**: Chấp nhận giả thuyết không $H_0$. Không có sự khác biệt có ý nghĩa thống kê giữa $K1$ và $K0$ khi truy vấn lọc trên cột ngoài khóa sắp xếp.
+Để chứng minh sự cải thiện độ trễ theo khóa sắp xếp là có ý nghĩa thống kê và không phải do biến động ngẫu nhiên ($n = 10$ lượt mỗi nhóm):
+- **Cặp đối chứng W1 (`CounterID = 3258`)**: $K1$ nhanh hơn có ý nghĩa thống kê so với cả $K0$ và $K2$ ($U = 0,0$, $p = 0,00002 < 0,001$).
+- **Cặp đối chứng W2 (dải 8 ngày `EventDate`)**: $K2$ vượt trội có ý nghĩa thống kê so với cả $K0$ và $K1$ ($U = 0,0$, $p = 0,00002 < 0,001$).
+- **Cặp đối chứng W3 (lọc kết hợp, $K1$ vs $K2$)**: $K1$ đọc ít mark hơn $2,5\times$ (`2` so với `5` marks), nhưng chênh lệch độ trễ `4,17` vs `4,87 ms` không có ý nghĩa thống kê ($U = 32,0$, $p = 0,189 > 0,05$) do đều chạm ngưỡng chi phí cố định ($\approx 2\text{–}3\text{ ms}$ HTTP/pipeline).
+- **Cặp đối chứng W0 & W4 (biến kiểm soát ngoài khóa `RegionID = 229`)**: Không có sự khác biệt có ý nghĩa thống kê giữa các biến thể khóa $K0, K1, K2$ ($p \ge 0,248 > 0,05$).
 
 ### 2.3. Dung lượng lưu trữ và tỷ lệ nén trên các quy mô
 

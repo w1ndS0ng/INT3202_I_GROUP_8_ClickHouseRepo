@@ -28,7 +28,7 @@ Thư mục `manifests/` chứa các tệp kê khai siêu dữ liệu (metadata),
 - **Nội dung**:
   - Phân bố chuỗi thời gian: Thống kê số lượng dòng theo từng ngày trong tháng 7/2013.
   - Phân bố tần suất `CounterID`: Xác định các website có mật độ truy cập cao (heavy-tailed) làm căn cứ lựa chọn tham số lọc cho các truy vấn $W1$ (`CounterID = 3258`).
-  - Phân bố khu vực `RegionID`: Xác định mã vùng phổ biến làm biến kiểm soát tiêu cực $W4$ (`RegionID = 225`).
+  - Phân bố khu vực `RegionID`: Xác định mã vùng phổ biến làm biến kiểm soát tiêu cực $W4$ (`RegionID = 229`).
 
 ### 2.3. `hits30m.sampling-audit.json`
 - **Vai trò**: Biên bản kiểm định tính toàn vẹn của phương pháp lấy mẫu hệ thống (Systematic Sampling Modulo 30).
