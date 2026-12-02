@@ -171,7 +171,7 @@ python3 scripts/exp_mergetree_features.py
 # Khảo sát PoC Chương 5: Streaming Micro-batch 500 ms và ReplacingMergeTree FINAL
 python3 scripts/exp_ch5_compact_wide_and_final.py
 
-# PoC Clickstream 10.000 eps và xuất log JSON đầy đủ
+# Xác thực & tóm tắt hồ sơ log PoC Clickstream 36M (Bảng 5.1, 5.3, 5.4, B.1)
 python3 scripts/exp_ch5_poc_clickstream.py
 
 # Tinh chỉnh và xuất hệ thống biểu đồ Hình 3.3 và Hình 5.2 (200 DPI)

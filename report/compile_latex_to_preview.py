@@ -137,6 +137,39 @@ def restore_latex_math_tokens(text, math_tokens):
             text = text.replace(inl_key, tok)
     return text
 
+def _unwrap_texorpdfstring(text):
+    """Replaces \\texorpdfstring{tex}{pdf} with tex (supports balanced braces)."""
+    while r'\texorpdfstring' in text:
+        idx = text.find(r'\texorpdfstring')
+        pos = idx + len(r'\texorpdfstring')
+        while pos < len(text) and text[pos] in ' \t\n\r':
+            pos += 1
+        if pos >= len(text) or text[pos] != '{':
+            break
+        d = 1
+        s1 = pos + 1
+        pos += 1
+        while pos < len(text) and d > 0:
+            if text[pos] == '{':
+                d += 1
+            elif text[pos] == '}':
+                d -= 1
+            pos += 1
+        first_arg = text[s1:pos-1]
+        while pos < len(text) and text[pos] in ' \t\n\r':
+            pos += 1
+        if pos < len(text) and text[pos] == '{':
+            d = 1
+            pos += 1
+            while pos < len(text) and d > 0:
+                if text[pos] == '{':
+                    d += 1
+                elif text[pos] == '}':
+                    d -= 1
+                pos += 1
+        text = text[:idx] + first_arg + text[pos:]
+    return text
+
 def format_latex_text(text, label_to_num, bibitems):
     """Transforms LaTeX formatting macros into elegant HTML."""
     if not text:
@@ -144,12 +177,28 @@ def format_latex_text(text, label_to_num, bibitems):
         
     text, math_tokens = clean_latex_math_tokens(text)
     
+    # Protect \url{...} before tilde & escape cleanup
+    url_tokens = []
+    def save_url(m):
+        u = m.group(1).strip()
+        url_tokens.append(f'<a href="{u}" target="_blank" class="latex-url">{u}</a>')
+        return f"___URL_TOK_{len(url_tokens)-1}___"
+    text = re.sub(r'\\url\{([^}]+)\}', save_url, text)
+    
+    # Strip \allowbreak / \allowbreak{} and unwrap \texorpdfstring BEFORE nested styling
+    text = re.sub(r'\\allowbreak\s*(?:\{\})?', '', text)
+    text = _unwrap_texorpdfstring(text)
+    
+    # Non-breaking space ~ outside URLs and math
+    text = re.sub(r'(?<!\\)~', '&nbsp;', text)
+    
     # Process \cite{k1, k2}
     def replace_cite(m):
         keys = [k.strip() for k in m.group(1).split(',')]
         links = []
         for k in keys:
-            links.append(f'<a href="#cite-{k}" class="latex-cite" title="Xem trích dẫn [{k}]">[{k}]</a>')
+            tag = bibitems.get(k, (k, ''))[0]
+            links.append(f'<a href="#cite-{k}" class="latex-cite" title="Xem trích dẫn [{tag}]">[{tag}]</a>')
         return ', '.join(links)
     text = re.sub(r'\\cite\{([^}]+)\}', replace_cite, text)
     
@@ -160,39 +209,55 @@ def format_latex_text(text, label_to_num, bibitems):
         return f'<a href="#label-{lbl}" class="latex-ref">{num}</a>'
     text = re.sub(r'\\ref\{([^}]+)\}', replace_ref, text)
     
-    # Process \url{...}
-    text = re.sub(r'\\url\{([^}]+)\}', r'<a href="\1" target="_blank" class="latex-url">\1</a>', text)
-    
-    # Process text styling with nesting support
-    for _ in range(4):
-        text = re.sub(r'\\textbf\{([^{}]+)\}', r'<strong>\1</strong>', text)
-        text = re.sub(r'\\textit\{([^{}]+)\}', r'<em>\1</em>', text)
-        text = re.sub(r'\\texttt\{([^{}]+)\}', r'<code class="latex-inline-code">\1</code>', text)
-        
-    # Typography & Symbols
+    # Typography escapes before inline code regexes
     text = text.replace('---', '&mdash;').replace('--', '&ndash;')
     text = text.replace('``', '&ldquo;').replace("''", '&rdquo;')
     text = text.replace('\\%', '%').replace('\\&', '&amp;').replace('\\_', '_').replace('\\#', '#')
+    
+    # Process text styling with nesting support
+    for _ in range(6):
+        text = re.sub(r'\\textbf\{([^{}]+)\}', r'<strong>\1</strong>', text)
+        text = re.sub(r'\\textit\{([^{}]+)\}', r'<em>\1</em>', text)
+        text = re.sub(r'\\texttt\{([^{}]+)\}', r'<code class="latex-inline-code">\1</code>', text)
+        text = re.sub(r'\\textrm\{([^{}]+)\}', r'\1', text)
+        text = re.sub(r'\\text\{([^{}]+)\}', r'\1', text)
+        text = re.sub(r'\\mbox\{([^{}]+)\}', r'\1', text)
+        
+    # Symbols outside math mode
     text = text.replace('\\sim', '~').replace('\\times', '&times;').replace('\\rightarrow', '&rarr;')
-    text = text.replace('\\ge', '&ge;').replace('\\le', '&le;')
+    text = text.replace('\\Sigma', '&Sigma;').replace('\\approx', '&approx;').replace('\\Delta', '&Delta;')
+    text = text.replace('\\beta', '&beta;').replace('\\alpha', '&alpha;').replace('\\cdot', '&middot;')
+    text = text.replace('\\ge', '&ge;').replace('\\le', '&le;').replace('\\newline', '<br>')
     
     # Clean unwanted LaTeX structural commands from paragraphs
     text = re.sub(r'\\noindent\s*', '', text)
     text = re.sub(r'\\centering\s*', '', text)
-    text = re.sub(r'\\vspace\{[^}]*\}', '', text)
-    text = re.sub(r'\\hspace\{[^}]*\}', '', text)
+    text = re.sub(r'\\FloatBarrier\s*', '', text)
+    text = re.sub(r'\\needspace\{[^}]*\}\s*', '', text)
+    text = re.sub(r'\\label\{[^}]*\}\s*', '', text)
+    text = re.sub(r'\\vspace\*?\{[^}]*\}', '', text)
+    text = re.sub(r'\\hspace\*?\{[^}]*\}', '', text)
     text = re.sub(r'\\rule\{[^}]*\}\{[^}]*\}', '', text)
+    text = re.sub(r'\\setlength\{[^}]*\}\{[^}]*\}', '', text)
+    text = re.sub(r'\\setstretch\{[^}]*\}', '', text)
     text = re.sub(r'\\phantomsection\s*', '', text)
+    text = re.sub(r'\\markboth\{[^}]*\}\{[^}]*\}', '', text)
     text = re.sub(r'\\addcontentsline\{[^}]*\}\{[^}]*\}\{[^}]*\}', '', text)
-    text = re.sub(r'\\(Large|large|LARGE|normalsize|small|footnotesize|bfseries)\b\s*', '', text)
+    text = re.sub(r'\\(Large|large|LARGE|normalsize|small|footnotesize|bfseries|sloppy|clearpage|par|medskip|smallskip|bigskip|normalfont)\b\s*', '', text)
+    text = re.sub(r'\\(itemsep|parskip)\s*[^\s\\]+\s*', '', text)
+    text = re.sub(r'\\(?:begin|end)\{tcolorbox\}(?:\[[^\]]*\])?\s*', '', text)
+    text = re.sub(r'\\(?:begin|end)\{center\}\s*', '', text)
     text = re.sub(r'\\arraybackslash\s*', '', text)
     text = re.sub(r'\\raggedright\s*', '', text)
     text = re.sub(r'\\raggedleft\s*', '', text)
+    text = text.replace('\\\\', '<br>')
     
     # Clean redundant braces from font blocks like {<strong>TEXT</strong>}
     text = re.sub(r'\{\s*(<strong>.*?</strong>)\s*\}', r'\1', text)
     text = re.sub(r'\{\s*(<em>.*?</em>)\s*\}', r'\1', text)
     
+    for ui, utok in enumerate(url_tokens):
+        text = text.replace(f"___URL_TOK_{ui}___", utok)
     text = restore_latex_math_tokens(text, math_tokens)
     return text.strip()
 
@@ -256,7 +321,7 @@ def parse_tabular(tab_str, label_to_num, bibitems):
         if not r:
             continue
             
-        raw_cells = r.split('&')
+        raw_cells = re.split(r'(?<!\\)&', r)
         cells_html = []
         for idx, cell in enumerate(raw_cells):
             cell_txt = cell.strip()
@@ -312,15 +377,16 @@ def compile_latex():
     bibitems = {}
     
     # 1.1 Index Bibitems
-    for bm in re.finditer(r'\\bibitem\[([^\]]+)\]\{([^}]+)\}\s*(.*?)(?=\\bibitem|\\end\{thebibliography\}|\\item\[\]|\Z)', body, re.DOTALL):
-        tag = bm.group(1).strip()
+    for bm in re.finditer(r'\\bibitem(?:\[([^\]]+)\])?\{([^}]+)\}\s*(.*?)(?=\\bibitem|\\end\{thebibliography\}|\\item\[\]|\Z)', body, re.DOTALL):
         k = bm.group(2).strip()
+        tag = (bm.group(1) or k).strip()
         b_body = bm.group(3).strip()
         bibitems[k] = (tag, b_body)
 
     # 1.2 Index Headings, Tables, Figures with extract_braced_arg
     lines = body.split('\n')
     current_chapter = 0
+    appendix_letter = None
     current_section = 0
     current_subsection = 0
     table_counts = {}
@@ -332,17 +398,28 @@ def compile_latex():
         if line.startswith(r'\chapter{'):
             title, _, _ = extract_braced_arg(line, 'chapter')
             if 'BẢNG GIẢI THÍCH NGUỒN GỐC' in title:
+                appendix_letter = 'A'
                 chap_str = "PHỤ LỤC A"
                 chap_id = "appendix-a"
+                table_counts['A'] = 0
+                fig_counts['A'] = 0
+            elif 'MÃ DDL VÀ KIỂM CHỨNG MỞ RỘNG' in title:
+                appendix_letter = 'B'
+                chap_str = "PHỤ LỤC B"
+                chap_id = "appendix-b"
+                label_to_num['app:ch5_ext'] = 'Phụ lục B'
+                table_counts['B'] = 0
+                fig_counts['B'] = 0
             else:
+                appendix_letter = None
                 current_chapter += 1
                 current_section = 0
                 current_subsection = 0
                 chap_str = f"CHƯƠNG {current_chapter}"
                 chap_id = f"chap-{current_chapter}"
+                table_counts[current_chapter] = 0
+                fig_counts[current_chapter] = 0
             toc_items.append({'level': 1, 'num': chap_str, 'title': title, 'id': chap_id})
-            table_counts[current_chapter] = 0
-            fig_counts[current_chapter] = 0
             i += 1
             continue
             
@@ -350,8 +427,8 @@ def compile_latex():
             title, _, _ = extract_braced_arg(line, 'section')
             current_section += 1
             current_subsection = 0
-            sec_num = f"{current_chapter}.{current_section}"
-            sec_id = f"sec-{current_chapter}-{current_section}"
+            sec_num = f"{appendix_letter or current_chapter}.{current_section}"
+            sec_id = f"sec-{appendix_letter or current_chapter}-{current_section}"
             toc_items.append({'level': 2, 'num': sec_num, 'title': title, 'id': sec_id})
             i += 1
             continue
@@ -359,8 +436,8 @@ def compile_latex():
         if line.startswith(r'\subsection{'):
             title, _, _ = extract_braced_arg(line, 'subsection')
             current_subsection += 1
-            subsec_num = f"{current_chapter}.{current_section}.{current_subsection}"
-            subsec_id = f"subsec-{current_chapter}-{current_section}-{current_subsection}"
+            subsec_num = f"{appendix_letter or current_chapter}.{current_section}.{current_subsection}"
+            subsec_id = f"subsec-{appendix_letter or current_chapter}-{current_section}-{current_subsection}"
             toc_items.append({'level': 3, 'num': subsec_num, 'title': title, 'id': subsec_id})
             i += 1
             continue
@@ -376,10 +453,11 @@ def compile_latex():
             if not label:
                 label = f"table-{len(list_of_tables)+1}"
                 
-            if current_chapter == 0:
+            if current_chapter == 0 and appendix_letter is None:
                 t_num = "Bảng từ viết tắt"
-            elif 'appendix' in label or current_chapter > 5:
-                t_num = "Bảng A.1"
+            elif appendix_letter is not None:
+                table_counts[appendix_letter] = table_counts.get(appendix_letter, 0) + 1
+                t_num = f"Bảng {appendix_letter}.{table_counts[appendix_letter]}"
             else:
                 table_counts[current_chapter] = table_counts.get(current_chapter, 0) + 1
                 t_num = f"Bảng {current_chapter}.{table_counts[current_chapter]}"
@@ -423,10 +501,18 @@ def compile_latex():
                 continue
                 
             # Headings
+            if l.startswith(r'\chapter*{'):
+                tit, _, _ = extract_braced_arg(l, 'chapter*')
+                res.append(f'<h1 class="latex-chapter" id="conclusion">{format_latex_text(tit, label_to_num, bibitems)}</h1>')
+                idx += 1
+                continue
+
             if l.startswith(r'\chapter{'):
                 tit, _, _ = extract_braced_arg(l, 'chapter')
                 if 'BẢNG GIẢI THÍCH NGUỒN GỐC' in tit:
-                    res.append(f'<h1 class="latex-chapter" id="appendix-a">PHỤ LỤC A<br><span class="chapter-subtitle">{tit}</span></h1>')
+                    res.append(f'<h1 class="latex-chapter" id="appendix-a">PHỤ LỤC A<br><span class="chapter-subtitle">{format_latex_text(tit, label_to_num, bibitems)}</span></h1>')
+                elif 'MÃ DDL VÀ KIỂM CHỨNG MỞ RỘNG' in tit:
+                    res.append(f'<h1 class="latex-chapter" id="appendix-b"><span id="label-app:ch5_ext"></span>PHỤ LỤC B<br><span class="chapter-subtitle">{format_latex_text(tit, label_to_num, bibitems)}</span></h1>')
                 else:
                     c_num = [item['num'] for item in toc_items if item['title'] == tit and item['level'] == 1]
                     c_str = c_num[0] if c_num else "CHƯƠNG"
@@ -436,6 +522,12 @@ def compile_latex():
                 idx += 1
                 continue
                 
+            if l.startswith(r'\section*{'):
+                tit, _, _ = extract_braced_arg(l, 'section*')
+                res.append(f'<h2 class="latex-section">{format_latex_text(tit, label_to_num, bibitems)}</h2>')
+                idx += 1
+                continue
+
             if l.startswith(r'\section{'):
                 tit, _, _ = extract_braced_arg(l, 'section')
                 s_id = [item['id'] for item in toc_items if item['title'] == tit and item['level'] == 2]
@@ -493,11 +585,12 @@ def compile_latex():
                 img_file = img_m.group(1).strip() if img_m else ""
                 f_num = label_to_num.get(label, "Hình")
                 cap_fmt = format_latex_text(caption, label_to_num, bibitems)
+                alt_plain = html.escape(re.sub(r'<[^>]+>', '', cap_fmt), quote=True)
                 
                 res.append(f'''
                 <div class="latex-figure-container" id="label-{label}">
                     <div class="latex-figure-box">
-                        <img src="{img_file}" alt="{caption}" class="latex-figure-img" onclick="openLightbox(this.src)" />
+                        <img src="{img_file}" alt="{alt_plain}" class="latex-figure-img" onclick="openLightbox(this.src)" />
                     </div>
                     <div class="latex-figure-caption"><strong>{f_num}.</strong> {cap_fmt}</div>
                 </div>
@@ -562,10 +655,12 @@ def compile_latex():
                 
             # Skip standalone environments or formatting tags
             if any(l.startswith(cmd) for cmd in [
-                '\\newpage', '\\pagenumbering', '\\pagestyle', '\\fancy', '\\renewcommand',
-                '\\tableofcontents', '\\listoftables', '\\listoffigures',
-                '\\phantomsection', '\\addcontentsline', '\\appendix', '\\titleformat', '\\titlespacing',
-                '\\begin{center}', '\\end{center}', '\\begin{flushleft}', '\\end{flushleft}'
+                '\\newpage', '\\clearpage', '\\pagenumbering', '\\pagestyle', '\\fancy', '\\renewcommand',
+                '\\tableofcontents', '\\listoftables', '\\listoffigures', '\\sloppy', '\\setstretch',
+                '\\setlength', '\\markboth', '\\phantomsection', '\\addcontentsline', '\\appendix',
+                '\\titleformat', '\\titlespacing', '\\FloatBarrier', '\\needspace', '\\label{',
+                '{\\normalfont', '\\begin{center}', '\\end{center}',
+                '\\begin{flushleft}', '\\end{flushleft}', '\\begin{tcolorbox}', '\\end{tcolorbox}'
             ]):
                 idx += 1
                 continue
@@ -639,7 +734,7 @@ def compile_latex():
                 
                 <div class="cover-meta-box">
                     <div class="meta-row"><strong>Lớp học phần:</strong> INT3202_I (Hệ quản trị Cơ sở dữ liệu &mdash; DBMS)</div>
-                    <div class="meta-row"><strong>Giảng viên hướng dẫn:</strong> Bộ môn Hệ thống Thông tin</div>
+                    <div class="meta-row"><strong>Giảng viên hướng dẫn:</strong> ThS. Nguyễn Thị Cẩm Vân</div>
                     <div class="meta-row"><strong>Nhóm thực hiện:</strong> INT3202_I_GROUP_8 (Hà &mdash; Tuấn &mdash; Tài)</div>
                 </div>
                 
@@ -709,11 +804,14 @@ def compile_latex():
         (2, r'\chapter{MERGETREE: TỔ CHỨC DỮ LIỆU, CHỈ MỤC THƯA VÀ CƠ CHẾ MERGE}'),
         (3, r'\chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ MERGETREE}'),
         (4, r'\chapter{ĐỐI CHIẾU MERGETREE VỚI POSTGRESQL (HEAP + B-TREE / BRIN)}'),
-        (5, r'\chapter{GIẢI QUYẾT BÀI TOÁN PHÂN TÍCH LUỒNG NHẤP CHUỘT THỜI GIAN THỰC BẰNG CLICKHOUSE}')
+        (5, r'\chapter{CASE STUDY NÂNG CAO: XỬ LÝ CLICKSTREAM THỜI GIAN THỰC BẰNG MERGETREE}')
     ]
     
     chapter_html_pages = []
     bib_idx = body.find(r'\begin{thebibliography}')
+    app_idx = body.find(r'\appendix')
+    if app_idx == -1:
+        app_idx = body.find(r'\chapter{BẢNG GIẢI THÍCH NGUỒN GỐC TỪNG HÌNH ẢNH}')
     
     for c_idx in range(len(chapter_markers)):
         c_num, c_cmd = chapter_markers[c_idx]
@@ -721,7 +819,7 @@ def compile_latex():
         if c_idx + 1 < len(chapter_markers):
             end_pos = body.find(chapter_markers[c_idx+1][1])
         else:
-            end_pos = bib_idx
+            end_pos = app_idx if app_idx != -1 else bib_idx
         chap_raw = body[start_pos:end_pos]
         chap_body_html = parse_blocks(chap_raw)
         
@@ -757,17 +855,16 @@ def compile_latex():
             cat_fmt = format_latex_text(cat_tit, label_to_num, bibitems)
             bib_items_html.append(f'<div class="bib-category-header">{cat_fmt}</div>')
         elif bl_s.startswith(r'\bibitem'):
-            bm = re.match(r'\\bibitem\[([^\]]+)\]\{([^}]+)\}\s*(.*)', bl_s)
+            bm = re.match(r'\\bibitem(?:\[([^\]]+)\])?\{([^}]+)\}\s*(.*)', bl_s)
             if bm:
-                tag = bm.group(1).strip()
                 k = bm.group(2).strip()
+                tag = (bm.group(1) or k).strip()
                 b_rest = bm.group(3).strip()
                 b_fmt = format_latex_text(b_rest, label_to_num, bibitems)
                 bib_items_html.append(f'<div class="bib-item" id="cite-{k}"><span class="bib-key">[{tag}]</span> <span class="bib-body">{b_fmt}</span></div>')
                 
-    # Appendix A
-    app_idx = body.find(r'\chapter{BẢNG GIẢI THÍCH NGUỒN GỐC TỪNG HÌNH ẢNH}')
-    app_text = body[app_idx:] if app_idx != -1 else ""
+    # Appendices A & B (stop before bibliography)
+    app_text = body[app_idx:bib_idx] if app_idx != -1 and bib_idx != -1 else ""
     app_html = parse_blocks(app_text)
 
     # Document assembly
@@ -1611,8 +1708,7 @@ def compile_latex():
             
             {''.join([f'<a href="#{item["id"]}" class="sidebar-node lvl-{item["level"]}">{item["num"]} {format_latex_text(item["title"], label_to_num, bibitems)}</a>' for item in toc_items])}
             
-            <a href="#references" class="sidebar-node lvl-1">Tài liệu tham khảo (51 mục)</a>
-            <a href="#appendix-a" class="sidebar-node lvl-1">Phụ lục A. Bảng giải thích hình ảnh</a>
+            <a href="#references" class="sidebar-node lvl-1">Tài liệu tham khảo ({len(bibitems)} mục)</a>
         </div>
     </div>
 

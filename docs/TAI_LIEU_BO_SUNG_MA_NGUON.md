@@ -80,7 +80,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── exp_duckdb_vs_clickhouse.py     # Script đối chứng DuckDB vs ClickHouse
 │   ├── exp_mergetree_features.py       # Script khảo sát tính năng nâng cao MergeTree
 │   ├── exp_ch5_compact_wide_and_final.py # Script đo lường PoC Chương 5 Compact->Wide
-│   ├── exp_ch5_poc_clickstream.py      # Script phát luồng PoC Clickstream 10.000 eps
+│   ├── exp_ch5_poc_clickstream.py      # Script kiểm chứng & tóm tắt log PoC Clickstream 36M
 │   └── plot_figures_ch3_ch5.py         # Script kết xuất hệ thống biểu đồ Hình 3.3 và 5.2
 ├── src/mtstudy/                # Thư viện lõi Python của dự án
 │   ├── __init__.py
@@ -230,11 +230,11 @@ Ngoài runner lõi, repository bổ sung 5 kịch bản thực nghiệm chuyên 
 - **Đầu ra**: Tệp `chapter-5/5.3/results/ch5_compact_wide_final_ver1.json` và `artifacts/addons/laptop1/ch5_compact_wide_final.json`.
 
 ### 4.4. `scripts/exp_ch5_poc_clickstream.py`
-- **Mục tiêu**: Mô phỏng toàn diện kịch bản phát luồng 36.000.000 sự kiện clickstream thương mại điện tử với tải cao 10.000 sự kiện/giây (phát mỗi 500 ms):
-  - Kiểm chứng hiệu năng thu gọn dòng **600×** (từ 36.000.000 sự kiện xuống đúng 60.000 bản ghi trạng thái) nhờ động cơ `AggregatingMergeTree`.
-  - Đo đạc độ trễ truy vấn Dashboard phục vụ người dùng theo thời gian thực (p50, p95) dưới tải đọc liên tục.
-  - Xác nhận tính chính xác của cơ chế bù trừ doanh thu hoàn trả (`refund`) mà không gây phát sinh lệnh `MUTATION`.
-- **Đầu ra**: Tệp `artifacts/addons/laptop1/ch5_poc_clickstream.json`.
+- **Mục tiêu**: Script kiểm chứng ngoại tuyến (offline verifier) và tóm tắt số liệu cho hồ sơ log đã đóng băng của PoC 36.000.000 sự kiện clickstream (`artifacts/addons/laptop1/ch5_poc_clickstream.json`), kiểm tra các bất biến của 4 bảng kết quả trong Chương 5 và Phụ lục B:
+  - Tỷ lệ thu gọn dòng **600×** (36.000.000 sự kiện xuống 60.000 bản ghi trạng thái `AggregatingMergeTree`, Bảng 5.1).
+  - Độ trễ Dashboard HTTP dưới tải đọc đồng thời `C = 1..128` (`g = 256`, `C = 16`, `p95 = 19,95 ms < 50 ms`, Bảng 5.3) và stream Compact vs Wide (Bảng 5.4).
+  - Độ chính xác `uniqHLL12` (`0,76%`) và tính đúng đắn bù trừ đại số của giao dịch hoàn trả (`refund`) không phát sinh `MUTATION` (Bảng B.1). *(Ghi chú: Kịch bản chạy trực tiếp trên ClickHouse cho Compact→Wide streaming và `ReplacingMergeTree FINAL` nằm ở `scripts/exp_ch5_compact_wide_and_final.py`.)*
+- **Đầu vào kiểm chứng**: Tệp `artifacts/addons/laptop1/ch5_poc_clickstream.json`.
 
 ### 4.5. `scripts/plot_figures_ch3_ch5.py`
 - **Mục tiêu**: Tự động trích xuất các số đo định lượng từ các tệp log JSON/CSV và kết xuất trực tiếp các biểu đồ chuẩn mực khoa học (200 DPI và 450 DPI) bằng thư viện `matplotlib`:
@@ -352,7 +352,7 @@ python3 scripts/exp_mergetree_features.py
 # Khảo sát PoC Chương 5: Streaming Micro-batching & ReplacingMergeTree FINAL
 python3 scripts/exp_ch5_compact_wide_and_final.py
 
-# PoC Clickstream 10.000 eps và xuất log JSON đầy đủ
+# Kiểm chứng & tóm tắt log PoC Clickstream 36M (Bảng 5.1, 5.3, 5.4, B.1)
 python3 scripts/exp_ch5_poc_clickstream.py
 
 # Xuất hệ thống biểu đồ Hình 3.3 và 5.2
