@@ -185,13 +185,12 @@ python3 scripts/plot_figures_ch3_ch5.py
 ```
 INT3202_I_GROUP_8_ClickHouseRepo/
 ├── .github/workflows/          # CI pipeline kiểm tra cú pháp và unit tests
-├── configs/                    # protocol.json, protocol.e3.v2.json, protocol_ver1_ha.json, comparison.json, client.example.xml, members/, server/
+├── configs/                    # protocol.json, protocol.e3.v2.json, comparison.json, client.example.xml, members/, server/
 ├── chapter-2/                  # Mã kiểm chứng và kết quả đo lý thuyết cơ chế MergeTree (2.3, 2.4)
 ├── chapter-3/                  # Dữ liệu thực nghiệm chính E1, E2, E3, mô hình dự báo và thí nghiệm mở rộng (3.1–3.6.6)
 ├── chapter-4/                  # Dữ liệu đối chứng đa hệ quản trị ClickHouse vs PostgreSQL vs DuckDB (4.1–4.6)
 ├── chapter-5/                  # Triển khai giải pháp thực tiễn: Clickstream thời gian thực và PoC (5.2–5.4)
 ├── docs/                       # Toàn bộ hệ thống tài liệu bổ sung và hướng dẫn kỹ thuật
-│   ├── E3_RUN_20261117.md
 │   ├── TAI_LIEU_BO_SUNG_MA_NGUON.md
 │   ├── TAI_LIEU_BO_SUNG_DU_LIEU.md
 │   ├── TAI_LIEU_BO_SUNG_KICH_BAN_DEMO.md
@@ -201,7 +200,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── VALIDATION.md
 │   └── figures/                # Biểu đồ kỹ thuật chất lượng cao (450 DPI)
 ├── manifests/                  # Khóa mã băm SHA-256, schema-audit, profile phân bố
-├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, chapters/, tables/, preview.html, figures, uet_logo.png
+├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, preview.html, figures, uet_logo.png, tables/ (.gitkeep)
 ├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo từng mục trong chapter-3/ và chapter-4/)
 │   ├── README.md
 │   └── addons/laptop1/         # duckdb_vs_clickhouse.json, mergetree_features.json, ch5_compact_wide_final.json, ch5_poc_clickstream.json

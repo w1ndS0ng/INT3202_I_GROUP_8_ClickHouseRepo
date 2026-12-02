@@ -1,0 +1,15 @@
+# Kịch bản Điều phối & Thực nghiệm (`scripts/`)
+
+Thư mục này chứa điểm vào CLI chính, các kịch bản thực nghiệm mở rộng (Chương 3–5) và bộ công cụ kiểm tra/đối chiếu kết quả.
+
+| Script | Vai trò chính |
+|---|---|
+| [`study.py`](study.py) | Điểm vào CLI trung tâm gọi `mtstudy.cli` (`status`, `dataset`, `init`, `build`, `queries`, `ingest`, `summarize`, `fit`, `forecast`, `compare`, `plot`, `export-latex`). |
+| [`compare_databases.py`](compare_databases.py) | Bộ chạy đối chứng trực diện ClickHouse vs PostgreSQL 18.6 (`CH0–CH1`, `PG0–PG2`). |
+| [`exp_duckdb_vs_clickhouse.py`](exp_duckdb_vs_clickhouse.py) | Thực nghiệm đối chứng 30M dòng ClickHouse MergeTree vs DuckDB 2.0.1 (Mục 4.6). |
+| [`exp_mergetree_features.py`](exp_mergetree_features.py) | Kiểm chứng Skipping Index (`minmax`, `bloom_filter`), `PROJECTION` và `External Memory Spill` (Mục 3.6.6). |
+| [`exp_ch5_compact_wide_and_final.py`](exp_ch5_compact_wide_and_final.py) | Benchmark trực tiếp `Compact -> Wide` song song 16 luồng đọc và chi phí `ReplacingMergeTree FINAL` (Mục 5.3). |
+| [`exp_ch5_poc_clickstream.py`](exp_ch5_poc_clickstream.py) | Bộ kiểm chứng ngoại tuyến và tóm tắt log PoC Clickstream 36M (`artifacts/addons/laptop1/ch5_poc_clickstream.json`). |
+| [`plot_figures_ch3_ch5.py`](plot_figures_ch3_ch5.py) | Vẽ hình báo cáo Hình 3.3 và Hình 5.2 từ dữ liệu thực đo. |
+| [`run_member.sh`](run_member.sh), [`smoke_test.py`](smoke_test.py) | Script chạy chuẩn hóa theo thành viên và smoke test nhanh đường ống thực nghiệm. |
+| `audit_*.py`, `capture_explain.py`, `check_sample.py`, `compare_e3_estimate.py`, `e3_check_results.py`, `prefetch_e3.py` | Các công cụ phụ trợ kiểm toán nguồn, lấy mẫu, thu `EXPLAIN` và hậu kiểm E3 / Chương 4. |

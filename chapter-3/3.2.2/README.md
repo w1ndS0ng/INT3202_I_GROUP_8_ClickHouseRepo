@@ -1,13 +1,13 @@
 # 3.2.2 — Môi trường phần cứng, phần mềm và các biến giữ cố định
 
 - **Phụ trách:** Tuấn
-- **Mô tả:** Hồ sơ môi trường WSL2/Windows, probe schema/DDL, effective_settings.json (20 thiết lập cố định) và cấu hình protocol.
+- **Mô tả:** Hồ sơ môi trường WSL2/Windows (pilot 17/11), thiết lập cố định (`config_ver2.json`, `effective_settings_ver2.json`, `protocol_ver2.json`) và dữ liệu kiểm tra khóa giao thức.
 
 ## Nội dung
 
 - **Scripts:**
   - [`inspect_environments.py`](scripts/inspect_environments.py)
-- **Results:** **15 tệp** minh chứng ([`files.sha256.json`](results/files.sha256.json)).
+- **Results:** **5 tệp** minh chứng bản cuối ([`files.sha256.json`](results/files.sha256.json)).
 
 ## Kiểm tra
 

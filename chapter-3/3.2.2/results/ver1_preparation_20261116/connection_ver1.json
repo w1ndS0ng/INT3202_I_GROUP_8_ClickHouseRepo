@@ -1,6 +1,0 @@
-{
-  "config_path": "/home/anhtuan/mergetree-study-server/client.xml",
-  "http_port": 18123,
-  "tcp_port": 19000,
-  "isolated_instance": true
-}

@@ -59,8 +59,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── main.tex                # Mã nguồn LaTeX báo cáo khoa học chính thức
 │   ├── preview.html            # Bản xem trước HTML trực quan
 │   ├── compile_latex_to_preview.py # Trình biên dịch LaTeX sang HTML độc lập
-│   ├── chapters/               # Các chương báo cáo dạng module (01 đến 05)
-│   ├── tables/                 # Bảng số liệu LaTeX xuất tự động
+│   ├── tables/                 # Thư mục đích xuất bảng LaTeX (.gitkeep)
 │   ├── uet_logo.png            # Logo Đại học Công nghệ (VNU-UET)
 │   └── fig*.png                # Hệ thống 15 hình và biểu đồ khoa học
 ├── results/                    # Dữ liệu thô thu thập từ các lần chạy benchmark

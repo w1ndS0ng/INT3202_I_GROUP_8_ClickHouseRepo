@@ -1,9 +1,4 @@
 {
-  "ver1_preparation_20261116/files_ver1.sha256.json": "ae03a655abd01ea7cff91292910d687b3c5cd8c36bf3a615cd225778f7951235",
-  "ver1_preparation_20261116/journal_failure_validation_ver1.json": "8377fca848eba2480e1359bba1a027c99490d6d6ec19b701ff2afe0b7675845d",
-  "ver1_preparation_20261116/query_run_plan_v2_ver1.json": "a856b0eae5b500970fe65294f33bb2e7d5b05a9bff530f2ddc543c80d4bca7a6",
-  "ver1_preparation_20261116/reproducibility_ver1.json": "69c5a43b95f7c50d9cf3ac0e9b5fe4a786ab7af4b8643c0b044e46b727725a0c",
-  "ver1_preparation_20261116/stability_validation_ver1.json": "ebea48f508ddcdc287b2f77369d8777c9451c0bed6ab28de753cc00deb65c014",
   "ver2_pilot_20261117/checks/ingestion_metric_probe_stability_ver2.json": "72ea7e47dcd2a875248d62aca84a6653bec891960564df04fadf2574573d40ab",
   "ver2_pilot_20261117/checks/journalcheck_1m_answers_ver2.json": "e82bb4e990f456a9d24f230aeafffdc5ae8a5246ec3d727807597b8c13c72cf8",
   "ver2_pilot_20261117/checks/preparation_1m_baseline_built_ver2.json": "f411bdb671c7a3ae874da2c87d7bc6be027f6b675eb73eedb6a4228bea00cf55",
