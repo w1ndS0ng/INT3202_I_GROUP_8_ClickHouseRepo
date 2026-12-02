@@ -210,10 +210,10 @@ def format_latex_text(text, label_to_num, bibitems):
     text = re.sub(r'\\ref\{([^}]+)\}', replace_ref, text)
     
     # Typography escapes before inline code regexes
-    text = text.replace('---', '&mdash;').replace('--', '&ndash;')
+    text = text.replace('-{}-', '--').replace('---', '&mdash;').replace('--', '&ndash;')
     text = text.replace('``', '&ldquo;').replace("''", '&rdquo;')
     text = text.replace(r'\textasciitilde', '&#126;')
-    text = text.replace('\\%', '%').replace('\\&', '&amp;').replace('\\_', '_').replace('\\#', '#')
+    text = text.replace(r'\$', '$').replace('\\%', '%').replace('\\&', '&amp;').replace('\\_', '_').replace('\\#', '#')
     
     # Process text styling with nesting support
     for _ in range(6):
