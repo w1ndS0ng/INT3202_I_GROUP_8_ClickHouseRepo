@@ -9,7 +9,7 @@
 > - **Nguyễn Thị Ngọc Hà** — Mã sinh viên: `24020115` — Phân công: Sorting Key & Cắt tỉa Granule (E1), Mô hình Chi phí Hồi quy Tuyến tính OLS, Đối chứng Đa Hệ quản trị PostgreSQL 18.6 & DuckDB 2.0.1 (Chương 3–4), Tổng hợp Báo cáo  
 > **Báo cáo nghiên cứu khoa học hoàn chỉnh**: Phiên bản chính thức `[dbms] final 5` (55 trang LaTeX, 35 bảng số liệu, 15 hình và biểu đồ chuẩn khoa học)  
 > **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
-> **Tài liệu báo cáo**: [Bản xem trước trực quan (HTML)](report/preview.html) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf)
+> **Tài liệu báo cáo**: [Xem PDF biên dịch tự động mới nhất](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF lưu trữ](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) | [Bản xem trước HTML](report/preview.html)
 
 ---
 

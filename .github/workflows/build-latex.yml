@@ -1,0 +1,51 @@
+name: Build LaTeX Report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'report/**/*.tex'
+      - 'report/**/*.bib'
+      - 'report/**/*.png'
+      - 'report/**/*.jpg'
+      - '.github/workflows/build-latex.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile LaTeX (XeLaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: report
+          compiler: latexmk
+          args: -xelatex -file-line-error -halt-on-error -interaction=nonstopmode
+
+      - name: Upload PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-main-pdf
+          path: report/main.pdf
+
+      - name: Publish PDF to pdf-preview branch
+        run: |
+          mkdir -p /tmp/pdf-preview
+          cp report/main.pdf /tmp/pdf-preview/main.pdf
+          cd /tmp/pdf-preview
+          git init
+          git checkout -b pdf-preview
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add main.pdf
+          git commit -m "chore(report): update compiled PDF from ${GITHUB_SHA::7}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pdf-preview
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
