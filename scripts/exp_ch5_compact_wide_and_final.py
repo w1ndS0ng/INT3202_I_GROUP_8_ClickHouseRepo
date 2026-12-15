@@ -14,12 +14,9 @@ import os
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from mtstudy.common import Client, quote, read, save, utc
+from mtstudy.common import Client, quote, read, save, utc, new_addon_dir, temporary_database
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "chapter-5" / "5.3" / "results" / "ch5_compact_wide_final_ver1.json"
-ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "ch5_compact_wide_final.json"
-DB = "mtr_ch5_ext"
 
 
 def percentile(values, p):
@@ -32,11 +29,11 @@ def percentile(values, p):
     return s[lo] + (s[hi] - s[lo]) * (idx - lo)
 
 
-def reader_worker(stop_event, lat_list, lock, auth_hdr, host, port):
+def reader_worker(db, stop_event, lat_list, lock, auth_hdr, host, port):
     conn = http.client.HTTPConnection(host, port, timeout=30)
     sql = (
         f"SELECT minute, sum(total_views) AS v, sum(total_checkouts) AS c, "
-        f"uniqHLL12Merge(unique_users) AS uu FROM {DB}.clickstream_state "
+        f"uniqHLL12Merge(unique_users) AS uu FROM {db}.clickstream_state "
         "WHERE page_id = 42 GROUP BY minute ORDER BY minute FORMAT JSONEachRow"
     )
     url = "/?" + urllib.parse.urlencode({"query": sql, "max_threads": 2, "use_query_cache": 0})
@@ -68,24 +65,22 @@ def main():
     host = os.environ.get("CH_HOST", "127.0.0.1")
     port = int(os.environ.get("CH_HTTP_PORT", "8123"))
 
-    client.execute(f"DROP DATABASE IF EXISTS {DB}")
-    client.execute(f"CREATE DATABASE {DB}")
 
     out = {"recorded_at": utc(), "compact_to_wide_stream": {}, "financial_final_5pct": {}}
-    try:
+    with temporary_database(client) as db:
         # 1. Live Compact -> Wide under Streaming MV + 16 concurrent readers
         # Keep default min_bytes_for_wide_part = 10 MiB (10485760). Insert ~25 micro-batches
         # across 250 distinct page_id * 16 distinct minutes = 4000 distinct groups per batch
         # (~2.5 MiB per batch -> crosses 10 MiB into Wide part naturally via background merges!)
         client.execute(f"""
-            CREATE TABLE {DB}.clickstream_null (
+            CREATE TABLE {db}.clickstream_null (
                 event_time DateTime, user_id UInt64, page_id UInt32,
                 event_type Enum8('view'=1,'add_to_cart'=2,'checkout'=3,'refund'=4),
                 revenue Decimal(18, 2)
             ) ENGINE = Null
         """)
         client.execute(f"""
-            CREATE TABLE {DB}.clickstream_state (
+            CREATE TABLE {db}.clickstream_state (
                 minute DateTime CODEC(DoubleDelta, ZSTD(1)),
                 page_id UInt32 CODEC(T64, ZSTD(1)),
                 total_views SimpleAggregateFunction(sum, UInt64),
@@ -98,18 +93,18 @@ def main():
             SETTINGS index_granularity = 256
         """)
         client.execute(f"""
-            CREATE MATERIALIZED VIEW {DB}.clickstream_mv TO {DB}.clickstream_state AS
+            CREATE MATERIALIZED VIEW {db}.clickstream_mv TO {db}.clickstream_state AS
             SELECT toStartOfMinute(event_time) AS minute, page_id,
                 countIf(event_type='view') AS total_views,
                 sumIf(toInt64(1), event_type='checkout') + sumIf(toInt64(-1), event_type='refund') AS total_checkouts,
                 sum(revenue) AS total_revenue, uniqHLL12State(user_id) AS unique_users
-            FROM {DB}.clickstream_null GROUP BY minute, page_id
+            FROM {db}.clickstream_null GROUP BY minute, page_id
         """)
 
         # Seed 5 small Compact history chunks (~2.1 MiB each via HLL ~50 users/bucket => ~10.5 MiB total so live merges cross 10 MiB Compact->Wide!)
         for h in range(5):
             client.execute(f"""
-                INSERT INTO {DB}.clickstream_null
+                INSERT INTO {db}.clickstream_null
                 SELECT
                     toDateTime('2026-11-26 05:00:00') + (h * 3600) + ((number % 60) * 60),
                     (number % 250000) + (h * 1000000) + 1 AS user_id,
@@ -138,7 +133,7 @@ def main():
         read_lats = []
         lock = threading.Lock()
         workers = [
-            threading.Thread(target=reader_worker, args=(stop_ev, read_lats, lock, auth_hdr, host, port), daemon=True)
+            threading.Thread(target=reader_worker, args=(db, stop_ev, read_lats, lock, auth_hdr, host, port), daemon=True)
             for _ in range(16)
         ]
         for w in workers:
@@ -148,12 +143,12 @@ def main():
         part_snapshots = []
         t_start = time.perf_counter()
         for b_idx, payload in enumerate(batches):
-            _, ms = client.execute(f"INSERT INTO {DB}.clickstream_null FORMAT JSONEachRow", payload=payload)
+            _, ms = client.execute(f"INSERT INTO {db}.clickstream_null FORMAT JSONEachRow", payload=payload)
             ingest_ms.append(ms)
             snap = client.rows(
                 f"SELECT count() AS n_parts, countIf(part_type='Wide') AS wide_parts, "
                 f"countIf(part_type='Compact') AS compact_parts, sum(bytes_on_disk) AS disk_bytes "
-                f"FROM system.parts WHERE database={quote(DB)} AND table='clickstream_state' AND active=1"
+                f"FROM system.parts WHERE database={quote(db)} AND table='clickstream_state' AND active=1"
             )[0]
             part_snapshots.append({"batch": b_idx + 1, **snap})
             time.sleep(0.35)
@@ -169,12 +164,12 @@ def main():
         part_log = client.rows(
             f"SELECT event_type, part_type, count() AS cnt, sum(rows) AS sum_rows, sum(read_rows) AS sum_read_rows, "
             f"max(size_in_bytes) AS max_bytes, sum(duration_ms) AS sum_dur_ms "
-            f"FROM system.part_log WHERE database={quote(DB)} AND table='clickstream_state' "
+            f"FROM system.part_log WHERE database={quote(db)} AND table='clickstream_state' "
             f"GROUP BY event_type, part_type ORDER BY event_type, part_type"
         )
         final_parts = client.rows(
             f"SELECT name, part_type, rows, bytes_on_disk FROM system.parts "
-            f"WHERE database={quote(DB)} AND table='clickstream_state' AND active=1 ORDER BY name"
+            f"WHERE database={quote(db)} AND table='clickstream_state' AND active=1 ORDER BY name"
         )
 
         out["compact_to_wide_stream"] = {
@@ -196,7 +191,7 @@ def main():
 
         # 2. ReplacingMergeTree FINAL overhead on 5% financial stream (1.8M rows)
         client.execute(f"""
-            CREATE TABLE {DB}.financial_events_dedup (
+            CREATE TABLE {db}.financial_events_dedup (
                 event_id UUID, event_time DateTime, page_id UInt32, user_id UInt64,
                 event_type Enum8('checkout'=3, 'refund'=4), revenue Decimal(18, 2),
                 ingest_ver UInt64
@@ -206,7 +201,7 @@ def main():
         """)
         # Load 1.8M rows in 2 batches (keeping 2 unmerged parts to make FINAL do real dedup work!)
         client.execute(f"""
-            INSERT INTO {DB}.financial_events_dedup
+            INSERT INTO {db}.financial_events_dedup
             SELECT
                 reinterpretAsUUID(MD5(toString(number % 1764000))) AS event_id,
                 toDateTime('2026-11-26 10:00:00') + (number % 3600),
@@ -218,7 +213,7 @@ def main():
             FROM numbers(900000)
         """)
         client.execute(f"""
-            INSERT INTO {DB}.financial_events_dedup
+            INSERT INTO {db}.financial_events_dedup
             SELECT
                 reinterpretAsUUID(MD5(toString((number + 900000) % 1764000))) AS event_id,
                 toDateTime('2026-11-26 10:00:00') + ((number + 900000) % 3600),
@@ -231,11 +226,11 @@ def main():
         """)
         fin_parts = client.rows(
             f"SELECT count() AS parts, sum(rows) AS total_rows, sum(bytes_on_disk) AS disk_bytes "
-            f"FROM system.parts WHERE database={quote(DB)} AND table='financial_events_dedup' AND active=1"
+            f"FROM system.parts WHERE database={quote(db)} AND table='financial_events_dedup' AND active=1"
         )[0]
-        q_page_nofinal = f"SELECT page_id, sum(revenue) AS rev FROM {DB}.financial_events_dedup WHERE page_id = 42 GROUP BY page_id"
-        q_page_final = f"SELECT page_id, sum(revenue) AS rev FROM {DB}.financial_events_dedup FINAL WHERE page_id = 42 GROUP BY page_id"
-        q_all_final = f"SELECT count(), sum(revenue) FROM {DB}.financial_events_dedup FINAL"
+        q_page_nofinal = f"SELECT page_id, sum(revenue) AS rev FROM {db}.financial_events_dedup WHERE page_id = 42 GROUP BY page_id"
+        q_page_final = f"SELECT page_id, sum(revenue) AS rev FROM {db}.financial_events_dedup FINAL WHERE page_id = 42 GROUP BY page_id"
+        q_all_final = f"SELECT count(), sum(revenue) FROM {db}.financial_events_dedup FINAL"
 
         ans_nofinal = client.rows(q_page_nofinal)[0]
         ans_final = client.rows(q_page_final)[0]
@@ -259,16 +254,10 @@ def main():
             "page42_final": {"ans": ans_final, "median_ms": med_f, "p95_ms": p95_f},
             "full_1_8m_final": {"ans": ans_all, "median_ms": med_all, "p95_ms": p95_all},
         }
-    finally:
-        client.execute(f"DROP DATABASE IF EXISTS {DB}")
 
-    save(OUT_PATH, out)
-    try:
-        ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        save(ALT_OUT_PATH, out)
-    except Exception:
-        pass
-    print(f"Saved {OUT_PATH}", flush=True)
+    out_path = new_addon_dir() / "ch5_compact_wide_final.json"
+    save(out_path, out)
+    print(f"Saved {out_path}", flush=True)
     print("  Compact->Wide part_log:", out["compact_to_wide_stream"]["part_log_summary"])
     print("  16-reader reads:", out["compact_to_wide_stream"]["total_reads"],
           "p50=", round(out["compact_to_wide_stream"]["read_ms_p50"], 2),

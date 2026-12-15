@@ -11,6 +11,9 @@ study_run="$3"
 case "$study_member" in ha|tuan|tai) ;; *) echo 'Unknown member'; exit 2 ;; esac
 cd "$(dirname "$0")/.."
 study_args=(--member "$study_member" --machine "$study_machine" --run "$study_run")
+if [[ "$study_member" == tai ]]; then
+  python3 scripts/audit_e3_sources.py
+fi
 python3 scripts/study.py init "${study_args[@]}"
 case "$study_member" in
   ha)

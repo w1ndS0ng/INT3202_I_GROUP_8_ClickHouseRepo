@@ -52,10 +52,14 @@ def initialize(args, protocol):
     manifest = read(data/'manifest.json')
     if manifest['schema_hash'] != object_sha(protocol['schema']):
         raise RuntimeError('Prepared schema differs from protocol')
+    if (args.member == 'tai' and not protocol.get('smoke_test')
+            and not manifest.get('fingerprints', {}).get('30m')):
+        raise RuntimeError('Run python3 scripts/audit_e3_sources.py before E3 init')
     client = Client(protocol['settings'], args.client_config)
     env = environment(client)
     if env['server']['version'] != protocol['expected_clickhouse_version']:
-        raise RuntimeError('Server version differs: update the shared protocol before initializing all three members')
+        raise RuntimeError(f"ClickHouse {protocol['expected_clickhouse_version']} required for {args.member}, "
+                           f"got {env['server']['version']}")
     database = 'mtr_' + '_'.join((args.member,args.machine,args.run))
     if int(client.scalar(f'EXISTS DATABASE {database}')):
         raise RuntimeError('Database already exists; use a new run ID')

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure non-prefix W4 (Skipping Index vs Projection) and External Spill on 30M ClickBench rows (laptop1)."""
 import json
+import os
 import random
 import statistics
 import sys
@@ -9,20 +10,18 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from mtstudy.common import Client, distribution, quote, read, save, utc
+from mtstudy.common import Client, distribution, quote, read, save, utc, new_addon_dir, temporary_database, identifier
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "chapter-3" / "3.6.6" / "results" / "mergetree_features_ver1.json"
-ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "mergetree_features.json"
-SRC_30M = "mtr_ha_laptop1_main01.keys_30m_k1"
-SRC_10M = "mtr_ha_laptop1_main01.keys_10m_k1"
-DB = "mtr_addon_exp"
+SOURCE = "mtr_ha_laptop1_" + identifier(os.environ.get("E1_RUN", "main01"))
+SRC_30M = f"{SOURCE}.keys_30m_k1"
+SRC_10M = f"{SOURCE}.keys_10m_k1"
 
 
 def main():
     protocol = read(ROOT / "configs" / "protocol.json")
     default_xml = Path("~/.config/mergetree-study/client.xml").expanduser()
-    cfg = str(default_xml) if ("CH_CONFIG" not in __import__("os").environ and default_xml.exists()) else None
+    cfg = str(default_xml) if ("CH_CONFIG" not in os.environ and default_xml.exists()) else None
     client = Client(protocol["settings"], xml=cfg)
     server = client.rows("SELECT version() AS version")[0]["version"]
 
@@ -34,8 +33,6 @@ def main():
     rare_region = int(rare_row["RegionID"])
     rare_count = int(rare_row["c"])
 
-    client.execute(f"DROP DATABASE IF EXISTS {DB}")
-    client.execute(f"CREATE DATABASE {DB}")
     results = {
         "recorded_at": utc(),
         "server_version": server,
@@ -45,7 +42,7 @@ def main():
         "memory_spill": {},
     }
 
-    try:
+    with temporary_database(client) as db:
         cols_ddl = ",\n  ".join(f"`{name}` {typ} CODEC(LZ4)" for name, typ, _ in protocol["schema"])
         common_settings = (
             "index_granularity=8192, index_granularity_bytes=0, "
@@ -53,7 +50,7 @@ def main():
         )
 
         # 1. Base table + Skipping Indexes (minmax + bloom_filter)
-        t_skip = f"{DB}.hits_skip"
+        t_skip = f"{db}.hits_skip"
         client.execute(
             f"CREATE TABLE {t_skip} (\n  {cols_ddl},\n"
             "  INDEX idx_reg_mm RegionID TYPE minmax GRANULARITY 4,\n"
@@ -69,7 +66,7 @@ def main():
         skip_build_s = time.perf_counter() - t0
 
         # 2. Order Projection table (SELECT * ORDER BY RegionID)
-        t_pord = f"{DB}.hits_proj_order"
+        t_pord = f"{db}.hits_proj_order"
         client.execute(
             f"CREATE TABLE {t_pord} (\n  {cols_ddl},\n"
             "  PROJECTION p_reg_order (SELECT * ORDER BY RegionID)\n"
@@ -84,7 +81,7 @@ def main():
         pord_build_s = time.perf_counter() - t0
 
         # 3. Aggregate Projection table (SELECT RegionID, count(), sum(ResolutionWidth) GROUP BY RegionID)
-        t_pagg = f"{DB}.hits_proj_agg"
+        t_pagg = f"{db}.hits_proj_agg"
         client.execute(
             f"CREATE TABLE {t_pagg} (\n  {cols_ddl},\n"
             "  PROJECTION p_reg_agg (SELECT RegionID, count(), sum(ResolutionWidth) GROUP BY RegionID)\n"
@@ -100,15 +97,15 @@ def main():
 
         skip_idx_info = client.rows(
             f"SELECT name, type_full, marks_bytes, data_compressed_bytes, data_uncompressed_bytes "
-            f"FROM system.data_skipping_indices WHERE database={quote(DB)}"
+            f"FROM system.data_skipping_indices WHERE database={quote(db)}"
         )
         proj_info = client.rows(
             f"SELECT table, name, rows, bytes_on_disk, data_compressed_bytes, marks_bytes "
-            f"FROM system.projection_parts WHERE database={quote(DB)} AND active=1"
+            f"FROM system.projection_parts WHERE database={quote(db)} AND active=1"
         )
         parts_info = client.rows(
             f"SELECT table, rows, marks, bytes_on_disk, data_compressed_bytes, part_type "
-            f"FROM system.parts WHERE database={quote(DB)} AND active=1 ORDER BY table"
+            f"FROM system.parts WHERE database={quote(db)} AND active=1 ORDER BY table"
         )
         results["storage"] = {
             "parts": parts_info,
@@ -215,16 +212,10 @@ def main():
             "memory_usage_bytes": slog["memory_usage"],
             "external_events": pe,
         }
-    finally:
-        client.execute(f"DROP DATABASE IF EXISTS {DB}")
 
-    save(OUT_PATH, results)
-    try:
-        ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        save(ALT_OUT_PATH, results)
-    except Exception:
-        pass
-    print(f"Saved {OUT_PATH}", flush=True)
+    out_path = new_addon_dir() / "mergetree_features.json"
+    save(out_path, results)
+    print(f"Saved {out_path}", flush=True)
     for row in results["w4_variants"]:
         print(f"  {row['label']:18s} | rows={int(row['read_rows_median']):>10,d} | client_med={row['client_ms']['median']:.2f}ms | server_med={row['server_ms']['median']:.1f}ms")
     print("  Guard blocked:", results["memory_spill"]["guard"].get("blocked"))

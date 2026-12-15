@@ -9,9 +9,21 @@ from .runner import Run, environment, initialize
 from . import analysis
 
 
+def load_protocol(args):
+    if args.protocol:
+        return read(args.protocol)
+    if args.command == 'init' and args.member == 'tai':
+        return read(ROOT/'configs/protocol.e3.v2.json')
+    protocol = read(ROOT/'configs/protocol.json')
+    if args.command == 'init' and args.member == 'ha':
+        member = read(ROOT/'configs/members/ha.json')
+        protocol['expected_clickhouse_version'] = member['expected_clickhouse_version']
+    return protocol
+
+
 def main():
     parser=argparse.ArgumentParser(description='MergeTree study: explicit phases, no implicit data deletion')
-    parser.add_argument('--protocol',default=str(ROOT/'configs/protocol.json'))
+    parser.add_argument('--protocol',help='Override the default protocol for this member')
     parser.add_argument('--client-config',help='Private external ClickHouse client.xml; alternatively CH_CONFIG')
     sub=parser.add_subparsers(dest='command',required=True)
     sub.add_parser('status')
@@ -33,7 +45,7 @@ def main():
         if name in ('build','queries','ingest'):
             p.add_argument('--scale',required=True,choices=['1m','3m','10m','30m'])
     args=parser.parse_args()
-    protocol=read(args.protocol)
+    protocol=load_protocol(args)
     run=None
     try:
         if args.command=='dataset':

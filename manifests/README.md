@@ -8,7 +8,11 @@
 
 ## 1. MỤC TIÊU VÀ Ý NGHĨA
 
-Thư mục `manifests/` chứa các tệp kê khai siêu dữ liệu (metadata), mã băm kiểm tra tính toàn vẹn (SHA-256) và kết quả kiểm định phân bố thống kê của tập dữ liệu 30 triệu dòng ClickBench hits (`30.000.000` dòng, `12` cột định kiểu cố định, `44` byte/dòng ở định dạng `RowBinary`). Cơ chế này đảm bảo tính tái lập khoa học 100% giữa ba máy tính của ba thành viên và ngăn ngừa hiện tượng sai lệch dữ liệu.
+Thư mục `manifests/` chứa các tệp kê khai siêu dữ liệu (metadata), mã băm kiểm tra tính toàn vẹn (SHA-256) và kết quả kiểm định phân bố thống kê của tập dữ liệu 30 triệu dòng ClickBench hits (`30.000.000` dòng, `12` cột định kiểu cố định, `44` byte/dòng ở định dạng `RowBinary`). Mã băm giúp phát hiện thay đổi về nội dung và thứ tự dòng.
+
+Khi chuyển từ Parquet, `clickhouse-local` giữ thứ tự nguồn. Đợt xuất gốc có 13 shard với thứ tự khối khác thứ tự nguồn. [Bản đồ thứ tự dòng](hits30m.row-order.json) ghi từng đoạn dưới dạng cặp vị trí bắt đầu tính từ 0 và số dòng. Khi cần, script ghép lại các đoạn theo thứ tự đã ghi rồi kiểm tra SHA-256 theo [khóa chung](hits30m.lock.json). Mỗi dòng phải xuất hiện đúng một lần.
+
+[Khóa E3 gốc](hits30m.e3.lock.json) lưu thứ tự xuất riêng của đợt E3. Để chạy lại E3 trên bộ dữ liệu chung, script kiểm tra số dòng, tổng và XOR của mã băm trên 30 triệu dòng. Kết quả kiểm tra mới nằm trong `data/e3-audit/`. Các mẫu nhỏ phụ thuộc thứ tự dòng.
 
 ---
 

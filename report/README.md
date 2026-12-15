@@ -26,4 +26,4 @@ Trên Overleaf, tải lên `main.tex` và các ảnh PNG ở cùng cấp, chọn
 
 - [Bản xem trước GitHub](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf) do workflow [Build LaTeX Report](../.github/workflows/build-latex.yml) cập nhật sau khi kiểm tra biên dịch. Khi thay cả nguồn và bản nộp trong cùng commit, workflow ưu tiên PDF đã đối chiếu để giữ đúng phông chữ và ngắt trang.
 - [Bản lưu 55 trang](archive/report-55p.pdf) dành cho việc đối chiếu lịch sử.
-- [Bộ slide](../slides/presentation.pptx) gồm 24 trang chiếu từ bản xuất Canva tháng 11. Phép đo tải định kỳ và CDC ngày 14/12/2026 nằm ở mục 5.4 của báo cáo.
+- [Bộ slide](../slides/presentation.pptx) gồm 24 trang chiếu. Slide 15–16 trình bày luồng CDC và so sánh hai nhịp đọc trong bảng 5.5–5.6.

@@ -86,6 +86,21 @@ def download(url, dest):
     temp.replace(dest)
 
 
+def restore_locked_order(path, row_bytes, spans):
+    """Recreate the original export's block order using whole rows only."""
+    data = path.read_bytes()
+    cursor = 0
+    for first, count in sorted(spans):
+        if first != cursor or count <= 0:
+            raise ValueError('Row ranges must partition the input exactly')
+        cursor += count
+    if cursor * row_bytes != len(data):
+        raise ValueError('Row order does not cover the entire shard')
+    with path.open('wb') as out:
+        for first, count in spans:
+            out.write(memoryview(data)[first * row_bytes:(first + count) * row_bytes])
+
+
 def prepare(args, protocol):
     dest = Path(args.data).expanduser().resolve()
     dest.mkdir(parents=True, exist_ok=True)
@@ -144,13 +159,22 @@ def prepare(args, protocol):
             with temp.open('wb') as out:
                 subprocess.run([exe, '--max_threads=1', '--max_memory_usage=1000000000',
                                 '--input_format_parquet_memory_high_watermark=134217728',
-                                '--input_format_parquet_max_block_size=16384', '--query', sql],
+                                '--input_format_parquet_max_block_size=16384',
+                                '--input_format_parquet_preserve_order=1', '--query', sql],
                                stdout=out, check=True)
             if temp.stat().st_size != 1000000 * row_bytes:
                 raise RuntimeError(f'{name}: expected exactly 1M rows; got {temp.stat().st_size/row_bytes}')
+            spans = None
+            if shared and sha(temp) != shared['rowbinary_sha256']:
+                spans = read(ROOT/'manifests/hits30m.row-order.json').get(str(shard))
+                if spans:
+                    restore_locked_order(temp, row_bytes, spans)
+                if sha(temp) != shared['rowbinary_sha256']:
+                    raise RuntimeError(f'RowBinary differs from lock after conversion: {name}')
             temp.replace(binary)
             save(receipt, dict(parquet_sha256=digest, schema_hash=schema_hash,
-                               rowbinary_sha256=sha(binary), converted_at=utc(), sql=sql))
+                               rowbinary_sha256=sha(binary), converted_at=utc(), sql=sql,
+                               preserve_order=True, row_ranges=spans))
         item = dict(shard=shard, url=f'{BASE_URL}/{name}', parquet_sha256=digest,
                     parquet_bytes=path.stat().st_size, rowbinary_sha256=sha(binary),
                     rowbinary_bytes=binary.stat().st_size, rows=binary.stat().st_size//row_bytes)

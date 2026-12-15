@@ -216,7 +216,7 @@ Ngoài runner lõi, repository bổ sung 5 kịch bản thực nghiệm chuyên 
 ### 4.1. `scripts/exp_duckdb_vs_clickhouse.py`
 - **Mục tiêu**: Thực nghiệm đối chứng trực diện giữa ClickHouse MergeTree và DuckDB 2.0.1 (hệ quản trị OLAP nhúng hướng cột hàng đầu hiện nay) trên đúng 30 triệu dòng ClickBench hits và 4 luồng xử lý song song.
 - **Phương pháp luận**:
-  - Xuất dữ liệu từ ClickHouse sang tệp trung gian Apache Parquet chuẩn (`/tmp/duckdb_ch_exp/hits_30m.parquet`).
+  - Xuất dữ liệu từ ClickHouse sang tệp trung gian Apache Parquet chuẩn trong thư mục tạm riêng cho mỗi lần chạy.
   - Nạp và tạo bảng trong DuckDB, đo lường thời gian xây dựng (`duck_build_s`) và dung lượng tệp cơ sở dữ liệu (`storage_bytes`).
   - Thực thi chuỗi 5 truy vấn phân tích $W0..W4$ trên cả hai hệ quản trị (10 lượt lặp đo lường sau 2 lượt warmup).
   - Áp dụng kiểm định hoán vị phi tham số **Mann-Whitney U Test** với 50.000 hoán vị (`perm_mwu`) để kiểm tra mức độ có ý nghĩa thống kê của sự chênh lệch hiệu năng.
@@ -254,7 +254,7 @@ Ngoài runner lõi, repository bổ sung 5 kịch bản thực nghiệm chuyên 
 
 ### 5.1. Yêu cầu môi trường
 - **Hệ điều hành**: Linux (Ubuntu 22.04 LTS hoặc WSL2 trên Windows).
-- **ClickHouse**: Phiên bản ổn định `26.10.3.7` (hoặc các bản nhánh 26.10 LTS). Cả 3 thành phần Server, Client và Local phải đồng nhất phiên bản.
+- **ClickHouse**: Dùng `26.10.4.207` cho E1 và `26.10.3.7` cho E2 và E3. Cả 3 thành phần Server, Client và Local phải đồng nhất phiên bản.
 - **PostgreSQL**: Phiên bản `18.6` (phục vụ đối chứng Chương 4).
 - **Python**: Phiên bản $\ge 3.10$.
 - **Tài nguyên tối thiểu**: 4 Cores CPU, 16 GB RAM, 50 GB dung lượng ổ cứng SSD (ưu tiên NVMe).
@@ -266,9 +266,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Cài đặt các gói phụ trợ runner và đối chứng
-pip install -r requirements.txt
-pip install -r requirements-comparison.txt
-pip install duckdb numpy matplotlib
+# Gồm DuckDB 2.0.1, NumPy và Matplotlib
+python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-comparison.txt
 ```
 
 ### 5.3. Cấu hình xác thực an toàn (`client.xml`)
@@ -300,39 +300,40 @@ python3 scripts/study.py status
 ```bash
 python3 -m unittest discover -s tests -v
 ```
-*Kết quả mong đợi*: Toàn bộ **12/12 bài tests** về schema, tính toàn vẹn mẫu lồng nhau, bảo toàn ranh giới byte của batch, tính hội tụ của mô hình chi phí và ngữ nghĩa đối chiếu PostgreSQL đều đạt trạng thái `OK`.
+*Kết quả mong đợi*: Toàn bộ các kiểm thử về schema, tính toàn vẹn mẫu lồng nhau, bảo toàn ranh giới byte của batch, tính hội tụ của mô hình chi phí và ngữ nghĩa đối chiếu PostgreSQL đều đạt trạng thái `OK`.
 
 ### 5.6. Thực thi nhanh toàn bộ quy trình (Smoke Test)
 Để kiểm tra tính thông suốt của toàn bộ chuỗi công cụ mà không cần đợi nạp 30 triệu dòng, chạy smoke test trên dữ liệu giả lập (30.000 dòng):
 ```bash
-python3 scripts/smoke_test.py
+# Dùng --member ha trên máy E1 và --member tai trên máy E3
+python3 scripts/smoke_test.py --member tuan
 ```
 
 ---
 
 ## 6. QUY TRÌNH TÁI LẬP CÁC THỰC NGHIỆM CHÍNH
 
-### 6.1. Thực nghiệm E1: Tác động của Sorting Key (Thành viên Hà)
+Chuẩn bị dữ liệu trên từng máy trước khi khởi tạo phiên đo.
+
 ```bash
-# 1. Khởi tạo phiên chạy
-python3 scripts/study.py init --member ha --machine laptop1 --run main01
-
-# 2. Xây dựng các biến thể bảng trên tập 30M (K0, K1, K2)
-python3 scripts/study.py build --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-
-# 3. Đo đạc các truy vấn W0 đến W4
-python3 scripts/study.py queries --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-
-# 4. Huấn luyện mô hình chi phí từ các tập hiệu chuẩn và dự báo
-python3 scripts/study.py fit --member ha --machine laptop1 --run main01
-python3 scripts/study.py forecast --member ha --machine laptop1 --run main01
-
-# 5. Tổng hợp kết quả và vẽ biểu đồ
-python3 scripts/study.py summarize --member ha --machine laptop1 --run main01
-python3 scripts/study.py plot --member ha --machine laptop1 --run main01
+python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
 ```
 
+### 6.1. Thực nghiệm E1: Tác động của Sorting Key (Thành viên Hà)
+
+Dùng ClickHouse `26.10.4.207` cho E1. Cấu hình `ha` chọn phiên bản này khi khởi tạo. Chạy trên máy đã chuẩn bị đủ 30 shard, với mã phiên mới cho mỗi lần đo.
+
+```bash
+export E1_RUN=main01
+bash scripts/run_member.sh ha laptop1 "$E1_RUN"
+python3 scripts/study.py plot --member ha --machine laptop1 --run "$E1_RUN"
+```
+
+Script dựng bảng và đo W0–W4 lần lượt trên 1M, 3M và 10M dòng. Sau bước `fit`, script dựng bảng 30M, chạy `forecast` để lưu dự báo rồi mới đo `queries` trên 30M. Hai bước cuối là `compare` và `summarize`.
+
 ### 6.2. Thực nghiệm E2: Tác động của Index Granularity (Thành viên Tuấn)
+Dùng ClickHouse `26.10.3.7` với giao thức mặc định trong `configs/protocol.json`.
+
 ```bash
 python3 scripts/study.py init --member tuan --machine wsl_xeon --run main01
 python3 scripts/study.py build --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
@@ -341,13 +342,18 @@ python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
 ```
 
 ### 6.3. Thực nghiệm E3: Tác động của Batch Ingestion & Merges (Thành viên Tài)
+
+Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Chạy lệnh sau trên máy đã chuẩn bị dữ liệu trong `data/`.
+
 ```bash
-python3 scripts/study.py init --member tai --machine laptop_i5 --run main01
-python3 scripts/study.py ingest --member tai --machine laptop_i5 --run main01 --scale 30m
-python3 scripts/study.py summarize --member tai --machine laptop_i5 --run main01
+bash scripts/run_member.sh tai laptop_i5 main01
 ```
 
+Script chạy `python3 scripts/audit_e3_sources.py` trước `init`. Bước này đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay của 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` dùng `configs/protocol.e3.v2.json` và lưu bản sao manifest cho phiên chạy. Cuối cùng script chạy `ingest` và `summarize`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
+
 ### 6.4. Thực nghiệm Mở rộng & Đối chứng Đa hệ quản trị
+Hai script DuckDB và MergeTree dùng bảng 10M hoặc 30M của E1 trên máy `laptop1`. Biến `E1_RUN` mặc định là `main01` và phải khớp phiên E1 đã đo. Ba script đo mở rộng lưu kết quả mới vào các thư mục riêng trong `results/addons/`. Script tạo database tạm sẽ chỉ dọn database do chính lần chạy đó tạo.
+
 ```bash
 # Đối chứng DuckDB vs ClickHouse
 python3 scripts/exp_duckdb_vs_clickhouse.py

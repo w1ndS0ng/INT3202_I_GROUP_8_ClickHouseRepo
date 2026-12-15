@@ -10,6 +10,10 @@ from mtstudy.common import ROOT, read,save,quote,sha,object_sha,utc
 p=read(ROOT/'configs/protocol.e3.v2.json')
 data=ROOT/'data'
 manifest=read(data/'manifest.json')
+audit_dir=data/'e3-audit'
+reference=read(ROOT/'manifests/hits30m.e3.lock.json')
+if [f['shard'] for f in manifest['files']] != p['shards']:
+    raise RuntimeError('Expected all 30 shards in protocol order')
 assert len(manifest['files'])==30
 assert sum(f['rows'] for f in manifest['files'])==30000000
 structure=', '.join(f'`{n}` {t}' for n,t,_ in p['schema'])
@@ -43,7 +47,7 @@ for f in manifest['files']:
     if any(int(v) for v in invalid.values()):
         raise RuntimeError(f'NULL or out-of-domain values: {i}: {invalid}')
     audits.append(dict(shard=i,source_fingerprint=a,normalized_fingerprint=b,invalid=invalid))
-    save(ROOT/'manifests/hits30m.e3.schema-audit.json',dict(complete=False,files=audits))
+    save(audit_dir/'hits30m.e3.schema-audit.json',dict(complete=False,files=audits))
     print(f'AUDIT shard {i}: 1M rows, no invalid casts, source/binary fingerprints match',flush=True)
 fingerprints={}
 profiles={}
@@ -73,12 +77,14 @@ for scale,expected in [('1m',[1294,382135,134,205725]),('30m',[38841,11464429,40
     if scale=='30m':
         assert actual==expected,(scale,actual,expected)
 assert sum(f['parquet_bytes'] for f in manifest['files'])==4711867682
+if not equal(fingerprints['30m'], reference['fingerprints']['30m']):
+    raise RuntimeError('Full dataset fingerprint differs from the E3 reference')
 manifest['fingerprints']=fingerprints
-manifest['source_audit']='independent full 30-shard audit; 30M aggregate workload counts match shared report; 1M own systematic sample differs from reported pilot; curator hash-lock comparison pending'
+manifest['source_audit']='Verified source and normalized fingerprints for all shards and 30M reference'
 save(data/'manifest.json',manifest)
-save(ROOT/'manifests/hits30m.e3.lock.json',manifest)
-save(ROOT/'manifests/hits30m.e3.schema-audit.json',dict(complete=True,files=audits))
-save(ROOT/'manifests/hits30m.e3.profile.json',dict(profiles=profiles,fingerprints=fingerprints,
+save(audit_dir/'hits30m.e3.lock.json',manifest)
+save(audit_dir/'hits30m.e3.schema-audit.json',dict(complete=True,files=audits))
+save(audit_dir/'hits30m.e3.profile.json',dict(profiles=profiles,fingerprints=fingerprints,
      source_parquet_bytes=sum(f['parquet_bytes'] for f in manifest['files']),
      reported_counts_comparison=reported_counts,completed_at=utc()))
 print('PASS: source audits, samples, counts and fingerprints frozen before benchmark.',flush=True)

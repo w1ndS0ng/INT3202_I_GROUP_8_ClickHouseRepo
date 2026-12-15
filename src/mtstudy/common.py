@@ -1,4 +1,5 @@
 import base64
+from contextlib import contextmanager
 import csv
 import datetime as dt
 import hashlib
@@ -8,7 +9,9 @@ import os
 from pathlib import Path
 import re
 import statistics
+import tempfile
 import time
+import uuid
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -17,6 +20,22 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def utc():
     return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+@contextmanager
+def temporary_database(client):
+    name = 'mtr_tmp_' + uuid.uuid4().hex
+    client.execute(f'CREATE DATABASE {name}')
+    try:
+        yield name
+    finally:
+        client.execute(f'DROP DATABASE IF EXISTS {name}')
+
+
+def new_addon_dir():
+    root = ROOT / 'results' / 'addons'
+    root.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix='run_', dir=root))
 
 
 def save(path, value):

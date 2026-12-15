@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate report/fig3_3.png and report/fig5_2.png with refined typography,
+"""Regenerate local copies of fig3_3.png and fig5_2.png with refined typography,
 
 label offset adjustments, and 200 DPI resolution.
 """
@@ -15,7 +15,7 @@ from matplotlib import font_manager
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT_DIR = ROOT / "report"
+
 
 # Configure Times New Roman font
 fonts = [f.name for f in font_manager.fontManager.ttflist]
@@ -43,7 +43,7 @@ plt.rcParams.update({
 })
 
 
-def plot_fig3_3():
+def plot_fig3_3(output_dir):
     """Hình 3.3: Đối chiếu Ước tính và Thực đo tại quy mô 30 triệu dòng."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.4))
 
@@ -154,13 +154,13 @@ def plot_fig3_3():
     ax2.legend(loc="upper right", framealpha=0.9)
 
     plt.tight_layout()
-    out_file = REPORT_DIR / "fig3_3.png"
+    out_file = output_dir / "fig3_3.png"
     plt.savefig(out_file, dpi=200, bbox_inches="tight")
     plt.close()
     print(f"[OK] Generated {out_file} (200 DPI)")
 
 
-def plot_fig5_2():
+def plot_fig5_2(output_dir):
     """Hình 5.2: Kết quả kiểm chứng PoC tại Chương 5.
 
     Adjustments:
@@ -315,12 +315,15 @@ def plot_fig5_2():
     ax2.legend(loc="upper right", framealpha=0.9)
 
     plt.tight_layout()
-    out_file = REPORT_DIR / "fig5_2.png"
+    out_file = output_dir / "fig5_2.png"
     plt.savefig(out_file, dpi=200, bbox_inches="tight")
     plt.close()
     print(f"[OK] Generated {out_file} (200 DPI)")
 
 
 if __name__ == "__main__":
-    plot_fig3_3()
-    plot_fig5_2()
+    root = ROOT / "results" / "addons"
+    root.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(tempfile.mkdtemp(prefix="figures_", dir=root))
+    plot_fig3_3(output_dir)
+    plot_fig5_2(output_dir)

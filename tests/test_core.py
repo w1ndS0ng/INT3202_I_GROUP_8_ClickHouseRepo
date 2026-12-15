@@ -1,14 +1,17 @@
 import hashlib
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from mtstudy.common import fixed_batches, identifier, distribution, read, ROOT
+from mtstudy.common import fixed_batches, identifier, distribution, read, ROOT, new_addon_dir, temporary_database, save, object_sha
 from mtstudy.model import fit,predict
-from mtstudy.runner import ddl,workloads
-from mtstudy.dataset import make_samples
+from mtstudy.runner import ddl,workloads,initialize
+from mtstudy.dataset import make_samples, restore_locked_order
+from mtstudy.cli import load_protocol
 
 
 class MethodTests(unittest.TestCase):
@@ -60,6 +63,64 @@ class MethodTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             identifier('anything; DROP DATABASE ch3')
         self.assertEqual(distribution([1,2,3,4])['iqr'],1.5)
+
+
+class ReproductionTests(unittest.TestCase):
+    def test_protocol_matches_original_run(self):
+        args = SimpleNamespace(command='init', member='ha', protocol=None)
+        original = read(ROOT/'chapter-3/3.3.1/results/config_ver1.json')['protocol']
+        self.assertEqual(load_protocol(args), original)
+        args.member = 'tai'
+        self.assertEqual(load_protocol(args), read(ROOT/'configs/protocol.e3.v2.json'))
+        args.member = 'tuan'
+        self.assertEqual(load_protocol(args), read(ROOT/'configs/protocol.json'))
+        args.member = 'ha'
+        args.protocol = ROOT/'configs/protocol.json'
+        self.assertEqual(load_protocol(args), read(args.protocol))
+
+    def test_e3_missing_fingerprints_stops_before_init(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('mtstudy.runner.ROOT', Path(tmp)):
+            args = SimpleNamespace(command='init', member='tai', machine='test',
+                                   run='test', protocol=None, data=tmp)
+            protocol = load_protocol(args)
+            save(Path(tmp)/'manifest.json', {'schema_hash': object_sha(protocol['schema'])})
+            with self.assertRaisesRegex(RuntimeError, 'audit_e3_sources'):
+                initialize(args, protocol)
+            self.assertFalse((Path(tmp)/'results').exists())
+
+    def test_temporary_database_ownership(self):
+        client = Mock()
+        client.execute.side_effect = RuntimeError('collision')
+        with self.assertRaisesRegex(RuntimeError, 'collision'):
+            with temporary_database(client):
+                self.fail('CREATE failed')
+        self.assertEqual(client.execute.call_count, 1)
+        self.assertRegex(client.execute.call_args.args[0], r'^CREATE DATABASE mtr_tmp_[0-9a-f]{32}$')
+        client.execute.side_effect = None
+        with self.assertRaisesRegex(RuntimeError, 'measurement'):
+            with temporary_database(client) as db:
+                raise RuntimeError('measurement')
+        client.execute.assert_called_with(f'DROP DATABASE IF EXISTS {db}')
+
+    def test_new_outputs_are_isolated(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('mtstudy.common.ROOT', Path(tmp)):
+            first = new_addon_dir()
+            save(first/'sample.json', {'rows': 3})
+            second = new_addon_dir()
+            self.assertNotEqual(first, second)
+            self.assertEqual(second.parent, Path(tmp)/'results/addons')
+            self.assertEqual(read(first/'sample.json'), {'rows': 3})
+
+    def test_row_order_is_a_permutation_of_whole_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'sample.rowbinary'
+            path.write_bytes(b'aabbccdd')
+            restore_locked_order(path, 2, [[2, 2], [0, 2]])
+            self.assertEqual(path.read_bytes(), b'ccddaabb')
+            for invalid in [[[0, 2], [1, 2]], [[0, 1], [2, 2]], [[0, 3]]]:
+                with self.assertRaises(ValueError):
+                    restore_locked_order(path, 2, invalid)
+                self.assertEqual(path.read_bytes(), b'ccddaabb')
 
 
 if __name__=='__main__':

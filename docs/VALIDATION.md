@@ -1,5 +1,7 @@
 # BIÊN BẢN NGHIỆM THU KỸ THUẬT VÀ KIỂM ĐỊNH CHẤT LƯỢNG (TECHNICAL VALIDATION REPORT)
 
+Các đường dẫn trong biên bản này ghi nhận đợt đo gốc. Khi chạy lại, các script mở rộng ghi vào `results/addons/` và bước kiểm tra E3 ghi vào `data/e3-audit/`. Xem [quy trình hiện hành](START_HERE_VI.md).
+
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
 > **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  

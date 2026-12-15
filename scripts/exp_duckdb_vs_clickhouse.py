@@ -4,7 +4,7 @@ import json
 import os
 import random
 import statistics
-import subprocess
+import tempfile
 import sys
 import time
 import urllib.parse
@@ -16,12 +16,11 @@ import duckdb
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from mtstudy.common import Client, distribution, quote, read, save, utc
+from mtstudy.common import Client, distribution, quote, read, save, utc, new_addon_dir, identifier
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "chapter-4" / "4.6" / "results" / "duckdb_vs_clickhouse_ver1.json"
-ALT_OUT_PATH = ROOT / "artifacts" / "addons" / "laptop1" / "duckdb_vs_clickhouse.json"
-TMP_DIR = Path("/tmp/duckdb_ch_exp")
+E1_RUN = identifier(os.environ.get("E1_RUN", "main01"))
+SOURCE = "mtr_ha_laptop1_" + E1_RUN
 
 
 def perm_mwu(x, y, n_perm=50000, seed=20261116):
@@ -56,11 +55,11 @@ def perm_mwu(x, y, n_perm=50000, seed=20261116):
 
 
 def export_parquet_from_ch(client, out_parquet):
-    # Export 30M rows cleanly via HTTP stream from mtr_ha_laptop1_main01.keys_30m_k0
+    # Stream the selected E1 table directly to the temporary Parquet file.
     out_parquet.parent.mkdir(parents=True, exist_ok=True)
     host = os.environ.get("CH_HOST", "127.0.0.1")
     port = int(os.environ.get("CH_HTTP_PORT", "8123"))
-    params = {"query": "SELECT * FROM mtr_ha_laptop1_main01.keys_30m_k0 FORMAT Parquet"}
+    params = {"query": f"SELECT * FROM {SOURCE}.keys_30m_k0 FORMAT Parquet"}
     url = f"http://{host}:{port}/?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers=client.headers)
     t0 = time.perf_counter()
@@ -101,22 +100,17 @@ def main():
     protocol = read(ROOT / "configs" / "protocol.json")
     ans_p = ROOT / "chapter-3" / "3.3.1" / "results" / "checks" / "keys_30m_answers_ver1.json"
     if not ans_p.exists():
-        ans_p = ROOT / "results" / "ha" / "laptop1" / "main01" / "checks" / "keys_30m_answers.json"
+        ans_p = ROOT / "results" / "ha" / "laptop1" / E1_RUN / "checks" / "keys_30m_answers.json"
     expected_ans = read(ans_p)
     default_xml = Path("~/.config/mergetree-study/client.xml").expanduser()
     cfg = str(default_xml) if ("CH_CONFIG" not in os.environ and default_xml.exists()) else None
     client = Client(protocol["settings"], xml=cfg)
     p = protocol["parameters"]
 
-    TMP_DIR.mkdir(parents=True, exist_ok=True)
-    parquet_path = TMP_DIR / "hits_30m.parquet"
-    duck0_path = TMP_DIR / "duck0.duckdb"
-    duck1_path = TMP_DIR / "duck1.duckdb"
-    for f in (parquet_path, duck0_path, duck1_path):
-        if f.exists():
-            f.unlink()
-
-    try:
+    with tempfile.TemporaryDirectory(prefix="duckdb_ch_") as workdir:
+        parquet_path = Path(workdir) / "hits_30m.parquet"
+        duck0_path = Path(workdir) / "duck0.duckdb"
+        duck1_path = Path(workdir) / "duck1.duckdb"
         exp_s, pq_bytes = export_parquet_from_ch(client, parquet_path)
 
         # Build DUCK0 (unsorted native columnar)
@@ -142,8 +136,8 @@ def main():
 
         duck_tables = {"DUCK0": (c0, duck_sql("hits_k0", p)), "DUCK1": (c1, duck_sql("hits_k1", p))}
         ch_tables = {
-            "CH0": ch_sql("mtr_ha_laptop1_main01.keys_30m_k0", p),
-            "CH1": ch_sql("mtr_ha_laptop1_main01.keys_30m_k1", p),
+            "CH0": ch_sql(f"{SOURCE}.keys_30m_k0", p),
+            "CH1": ch_sql(f"{SOURCE}.keys_30m_k1", p),
         }
 
         # Verify bit-identical W0-W4 answers across CH0, CH1, DUCK0, DUCK1
@@ -208,7 +202,7 @@ def main():
         ch_disk = client.rows(
             "SELECT table, sum(bytes_on_disk) AS disk_bytes, sum(marks_bytes) AS marks_bytes, "
             "sum(primary_key_bytes_in_memory) AS pk_mem FROM system.parts "
-            "WHERE database='mtr_ha_laptop1_main01' AND table IN ('keys_30m_k0','keys_30m_k1') AND active=1 GROUP BY table"
+            f"WHERE database={quote(SOURCE)} AND table IN ('keys_30m_k0','keys_30m_k1') AND active=1 GROUP BY table"
         )
         ch_disk_map = {r["table"]: r for r in ch_disk}
 
@@ -241,13 +235,9 @@ def main():
             "summary": summary,
             "mann_whitney_u": mwu,
         }
-        save(OUT_PATH, out)
-        try:
-            ALT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-            save(ALT_OUT_PATH, out)
-        except Exception:
-            pass
-        print(f"Saved {OUT_PATH}", flush=True)
+        out_path = new_addon_dir() / "duckdb_vs_clickhouse.json"
+        save(out_path, out)
+        print(f"Saved {out_path}", flush=True)
         print("Storage MiB:", {k: round(v / 2**20, 3) for k, v in out["storage_bytes"].items()})
         print("Build s:", out["duck_build_s"])
         for r, m in zip(summary, mwu):
@@ -255,15 +245,6 @@ def main():
                 f"  {r['case']}: CH0={r['CH0']['median']:.2f}ms | CH1={r['CH1']['median']:.2f}ms (srv={r['CH1_server']['median']:.1f}ms) | "
                 f"DUCK0={r['DUCK0']['median']:.2f}ms | DUCK1={r['DUCK1']['median']:.2f}ms | p(CH1 vs DUCK1)={m['ch1_vs_duck1_p']:.5f}"
             )
-    finally:
-        for f in (parquet_path, duck0_path, duck1_path):
-            if f.exists():
-                f.unlink()
-        if TMP_DIR.exists():
-            try:
-                TMP_DIR.rmdir()
-            except OSError:
-                pass
 
 
 if __name__ == "__main__":

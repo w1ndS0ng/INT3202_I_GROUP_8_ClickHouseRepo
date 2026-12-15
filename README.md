@@ -11,7 +11,7 @@
 > **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
 > [Đọc báo cáo PDF](report/main.pdf) · [Mã nguồn LaTeX](report/main.tex) · [Slide thuyết trình](slides/presentation.pptx) · [Bản xem trước GitHub](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf)
 
-[Hướng dẫn tái lập](docs/THUC_NGHIEM_BO_SUNG.md) và [sáu tệp kết quả](artifacts/addons/README.md) trình bày các phép đo bổ sung ngày 14/12/2026. Bộ 24 slide được xuất trước đợt đo này. Dùng bảng 5.5 và 5.6 trong PDF để đối chiếu kết quả mới.
+[Hướng dẫn tái lập](docs/THUC_NGHIEM_BO_SUNG.md) và [sáu tệp kết quả](artifacts/addons/README.md) trình bày các phép đo bổ sung ngày 14/12/2026. Slide 15–16 tóm tắt kết quả trong bảng 5.5 và 5.6 của báo cáo.
 
 ---
 
@@ -110,6 +110,8 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 Xem thêm [cách chạy các phép đo bổ sung và đối chiếu JSON](docs/THUC_NGHIEM_BO_SUNG.md).
 
 ### 1. Chuẩn bị Môi trường và Cấu hình
+
+Dùng Linux hoặc WSL2, cài ClickHouse Server và `clickhouse-local` đúng phiên bản cho từng thực nghiệm. Xem [cách thiết lập client.xml](docs/START_HERE_VI.md) trước khi chạy `status`.
 ```bash
 # Clone kho lưu trữ chính thức
 git clone https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo.git
@@ -118,8 +120,9 @@ cd INT3202_I_GROUP_8_ClickHouseRepo
 # Thiết lập môi trường Python ảo
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-pip install -r requirements-comparison.txt
+# Gồm DuckDB 2.0.1, NumPy và Matplotlib
+python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-comparison.txt
 
 # Cấu hình file đăng nhập ClickHouse riêng tư
 export CH_CONFIG="$HOME/.config/mergetree-study/client.xml"
@@ -130,7 +133,7 @@ python3 scripts/study.py status
 
 ### 2. Kiểm thử Tự động và Thẩm định Dữ liệu
 ```bash
-# Chạy bộ Unit Tests lõi (12/12 tests hoàn thành thành công)
+# Chạy bộ Unit Tests lõi
 python3 -m unittest discover -s tests -v
 
 # Kiểm tra cú pháp toàn bộ modules và scripts
@@ -141,17 +144,20 @@ python3 scripts/study.py dataset --shards 30 --lock manifests/hits30m.lock.json
 ```
 
 ### 3. Thực thi Thực nghiệm E1: Sorting Key (Thành viên Hà)
+
+Dùng ClickHouse `26.10.4.207` cho E1. Cấu hình `ha` chọn phiên bản này khi khởi tạo. Chạy trên máy đã chuẩn bị đủ 30 shard, với mã phiên mới cho mỗi lần đo.
+
 ```bash
-python3 scripts/study.py init --member ha --machine laptop1 --run main01
-python3 scripts/study.py build --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-python3 scripts/study.py queries --member ha --machine laptop1 --run main01 --experiment keys --scale 30m
-python3 scripts/study.py fit --member ha --machine laptop1 --run main01
-python3 scripts/study.py forecast --member ha --machine laptop1 --run main01
-python3 scripts/study.py summarize --member ha --machine laptop1 --run main01
-python3 scripts/study.py plot --member ha --machine laptop1 --run main01
+export E1_RUN=main01
+bash scripts/run_member.sh ha laptop1 "$E1_RUN"
+python3 scripts/study.py plot --member ha --machine laptop1 --run "$E1_RUN"
 ```
 
+Script dựng bảng và đo W0–W4 lần lượt trên 1M, 3M và 10M dòng. Sau bước `fit`, script dựng bảng 30M, chạy `forecast` để lưu dự báo rồi mới đo `queries` trên 30M. Hai bước cuối là `compare` và `summarize`.
+
 ### 4. Thực thi Thực nghiệm E2: Index Granularity (Thành viên Tuấn)
+Dùng ClickHouse `26.10.3.7` với giao thức mặc định trong `configs/protocol.json`.
+
 ```bash
 python3 scripts/study.py init --member tuan --machine wsl_xeon --run main01
 python3 scripts/study.py build --member tuan --machine wsl_xeon --run main01 --experiment granularity --scale 30m
@@ -160,13 +166,18 @@ python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
 ```
 
 ### 5. Thực thi Thực nghiệm E3: Batch Ingestion & Merges (Thành viên Tài)
+
+Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Chạy lệnh sau trên máy đã chuẩn bị dữ liệu trong `data/`.
+
 ```bash
-python3 scripts/study.py init --member tai --machine laptop_i5 --run main01
-python3 scripts/study.py ingest --member tai --machine laptop_i5 --run main01 --scale 30m
-python3 scripts/study.py summarize --member tai --machine laptop_i5 --run main01
+bash scripts/run_member.sh tai laptop_i5 main01
 ```
 
+Script chạy `python3 scripts/audit_e3_sources.py` trước `init`. Bước này đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay của 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` dùng `configs/protocol.e3.v2.json` và lưu bản sao manifest cho phiên chạy. Cuối cùng script chạy `ingest` và `summarize`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
+
 ### 6. Thực thi Thực nghiệm Chuyên sâu Mở rộng & Xuất Biểu đồ
+Hai script DuckDB và MergeTree dùng bảng 10M hoặc 30M của E1 trên máy `laptop1`. Biến `E1_RUN` mặc định là `main01` và phải khớp phiên E1 đã đo. Ba script đo mở rộng lưu kết quả mới vào các thư mục riêng trong `results/addons/`. Script tạo database tạm sẽ chỉ dọn database do chính lần chạy đó tạo.
+
 ```bash
 # Thực nghiệm đối chứng trực diện DuckDB 2.0.1 vs ClickHouse MergeTree
 python3 scripts/exp_duckdb_vs_clickhouse.py
@@ -209,7 +220,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 ├── manifests/                  # Khóa mã băm SHA-256, schema-audit, profile phân bố
 ├── report/                     # main.tex, main.pdf, preview.html và hình nguồn
 ├── slides/
-│   └── presentation.pptx       # Bản xuất Canva, 24 slide
+│   └── presentation.pptx       # 24 slide, cập nhật ngày 15/12/2026
 ├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo từng mục trong chapter-3/ và chapter-4/)
 │   ├── README.md
 │   └── addons/
@@ -217,6 +228,8 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │       ├── uet_*.json          # Sáu tệp đo bổ sung
 │       └── laptop1/            # Kết quả đợt gốc
 ├── scripts/                    # Điểm vào CLI và các kịch bản đo đạc chuyên sâu
+│   ├── run_member.sh           # Chạy đúng thứ tự cho E1, E2 hoặc E3
+│   ├── audit_e3_sources.py     # Kiểm tra nguồn trước khi khởi tạo E3
 │   ├── study.py                # CLI chính điều phối thực nghiệm
 │   ├── compare_databases.py    # Benchmark đối chứng PostgreSQL
 │   ├── exp_duckdb_vs_clickhouse.py
@@ -228,7 +241,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   └── plot_figures_ch3_ch5.py
 ├── src/mtstudy/                # Thư viện lõi Python (common, dataset, runner, model, analysis, comparison)
 ├── tests/                      # Bộ kiểm thử đơn vị test_core.py, test_comparison.py
-├── requirements.txt            # Thư viện Python lõi thực nghiệm ClickHouse
+├── requirements.txt            # DuckDB 2.0.1, NumPy và Matplotlib
 ├── requirements-comparison.txt # Psycopg cho đối chứng PostgreSQL
 ├── requirements-supplement.txt # DuckDB, psycopg, Kafka và Playwright
 ├── data/                       # (Tạo cục bộ khi tải 30 shard ClickBench, bị .gitignore)

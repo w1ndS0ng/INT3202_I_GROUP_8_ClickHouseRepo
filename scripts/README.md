@@ -2,6 +2,8 @@
 
 Chạy [exp_uet_supplement.py](exp_uet_supplement.py) để đo bảng và tải đọc, hoặc [exp_uet_cdc.py](exp_uet_cdc.py) để kiểm tra luồng giao dịch. Xem [môi trường và lệnh chạy](../docs/THUC_NGHIEM_BO_SUNG.md).
 
+Hai script DuckDB và MergeTree dùng bảng 10M hoặc 30M của E1 trên máy `laptop1`. Biến `E1_RUN` mặc định là `main01` và phải khớp phiên E1 đã đo. Ba script đo mở rộng lưu kết quả mới vào các thư mục riêng trong `results/addons/`. Script tạo database tạm sẽ chỉ dọn database do chính lần chạy đó tạo.
+
 Thư mục này chứa điểm vào CLI chính, các kịch bản thực nghiệm mở rộng (Chương 3–5) và bộ công cụ kiểm tra/đối chiếu kết quả.
 
 | Script | Vai trò chính |
