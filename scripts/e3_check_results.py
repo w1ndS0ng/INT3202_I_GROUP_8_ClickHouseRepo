@@ -5,13 +5,14 @@ import argparse
 import json
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from mtstudy.common import ROOT,read,csv_read,save,sha,utc
+from mtstudy.common import ROOT,read,csv_read,identifier,save,sha,utc
 
 p=argparse.ArgumentParser()
+p.add_argument('--machine',default='wsl_i5')
 p.add_argument('--run',required=True)
 p.add_argument('--scale',choices=['1m','30m'],required=True)
 a=p.parse_args()
-out=ROOT/'results/tai/wsl_i5'/a.run
+out=ROOT/'results/tai'/identifier(a.machine)/identifier(a.run)
 c=read(out/'config.json')
 assert c['protocol']['protocol_version']=='mergetree-v2-e3-r1'
 if a.scale=='30m':
@@ -51,7 +52,7 @@ assert total_batches==(333 if a.scale=='1m' else 9990)
 summary=csv_read(out/'summary'/f'ingest_{a.scale}.csv')
 assert len(summary)==3
 lines=['# Kết quả E3 — batch INSERT và background merge','',
-f"Run: {a.run}; máy wsl_i5; ClickHouse26.10.3.7; protocol mergetree-v2-e3-r1; commit {c['git_commit']}.",
+f"Run: {a.run}; máy {a.machine}; ClickHouse26.10.3.7; protocol mergetree-v2-e3-r1; commit {c['git_commit']}.",
 f'Dataset {n:,} dòng/lượt, 12cột; 3batch×3vòng. Tổng {total_batches:,}request; mọi fingerprint khớp nguồn độc lập.',
 'Thiết lập: K1(CounterID,EventDate), g8192, Wide, LZ4, fsync1, async0, insert1thread; merge tự nhiên.',
 '','| Batch | ACK trung vị (s) | ACK IQR(s) | Throughput trung vị (dòng/s) | Active storage trung vị(MiB) | Merge row amplification trung vị |',

@@ -204,7 +204,7 @@ Mô hình ước lượng pha đọc $T_{\text{est}} = \alpha + \beta \cdot R_{\
 | **Client Median (IQR)** | 232,21 ms (2,50) | 285,65 ms (6,89) | 121,97 ms (0,99) | 7,68 ms (0,11) | **5,92 ms** (0,32) |
 | **Client $p_{95}$ ($< 50$ ms)** | 239,48 ms (Trượt) | 301,06 ms (Trượt) | 136,48 ms (Trượt) | **8,06 ms** (Đạt) | **14,88 ms** (Đạt) |
 
-### 7.2. Kiểm thử tải đọc đồng thời (`max_threads = 2`, Bảng 5.3 trong báo cáo)
+### 7.2. Kiểm thử tải đọc đồng thời (`max_threads = 2`, Bảng 5.2 trong báo cáo)
 
 | Cấu hình & Cache | Kết nối ($C$) | Lượt đo ($n$) | Median (ms) | $p_{95}$ (ms) | $p_{99}$ (ms) | Thông lượng (QPS) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|

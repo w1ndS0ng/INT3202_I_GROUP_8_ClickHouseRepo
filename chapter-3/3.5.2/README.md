@@ -10,8 +10,15 @@
   - [`e3_check_results.py`](scripts/e3_check_results.py)
 - **Results:** **13 tệp** minh chứng bản cuối ([`files.sha256.json`](results/files.sha256.json)).
 
-## Kiểm tra
+## Kiểm tra và tái lập đủ 3 đợt (27 lượt)
 
 ```bash
+# Kiểm tra danh mục minh chứng đã lưu
 python chapter-3/3.5.2/scripts/run_e3_ingest_and_verify.py
+
+# Tái lập đủ 3 đợt x 9 lượt = 27 lượt và hậu kiểm từng đợt
+for r in main01 main02 main03; do
+  bash scripts/run_member.sh tai laptop_i5 "$r"
+  python3 scripts/e3_check_results.py --machine laptop_i5 --run "$r" --scale 30m
+done
 ```

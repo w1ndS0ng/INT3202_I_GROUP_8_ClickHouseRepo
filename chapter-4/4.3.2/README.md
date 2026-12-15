@@ -1,6 +1,7 @@
-# 4.3.2 — Granule pruning, heap blocks và bằng chứng kế hoạch thực thi (Bảng 4.4–4.5)
+# 4.3.2 — Granule pruning, heap blocks và bằng chứng kế hoạch thực thi (Mục 4.3.1, Bảng 4.5)
 
 - **Phụ trách:** Tuấn
+- **Vị trí trong báo cáo PDF 58 trang:** Mục **4.3.1** (**Bảng 4.5** phạm vi đọc của CH1 và kế hoạch truy cập heap của PostgreSQL; thư mục `4.3.2` giữ theo cấu trúc lưu trữ ban đầu).
 - **Mô tả:** Kế hoạch EXPLAIN indexes=1 (ClickHouse) và EXPLAIN (ANALYZE, BUFFERS) (PostgreSQL), số marks, exact/lossy heap blocks và pg_stats.correlation.
 
 ## Nội dung

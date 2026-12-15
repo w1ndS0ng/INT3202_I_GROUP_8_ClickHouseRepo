@@ -83,6 +83,145 @@ def summarize(run):
     return summary
 
 
+def aggregate_e3_runs(run_dirs, scale='30m', output_dir=None):
+    """Aggregate multiple independent E3 runs (e.g. 3 runs x 9 cases = 27 cases)."""
+    paths = [Path(d).expanduser().resolve() for d in run_dirs]
+    if len(paths) < 2:
+        raise ValueError('Provide at least 2 independent E3 runs to aggregate (3 runs = 27 cases for Table 3.9)')
+    if len(set(paths)) != len(paths):
+        raise ValueError('Duplicate E3 run directories provided')
+
+    all_cases = []
+    run_ids = []
+    protocol_hashes = set()
+    manifest_hashes = set()
+    expected_batches = None
+    expected_rounds = None
+    seen_uuids = set()
+
+    for run_idx, run_dir in enumerate(paths, 1):
+        cfg_path = run_dir / 'config.json'
+        if not cfg_path.exists():
+            raise RuntimeError(f'Missing config.json in {run_dir}')
+        cfg = read(cfg_path)
+        run_id = cfg.get('run') or run_dir.name
+        if run_id in run_ids:
+            raise ValueError(f'Duplicate E3 run ID: {run_id}')
+        run_ids.append(run_id)
+        if cfg.get('protocol_hash'):
+            protocol_hashes.add(cfg['protocol_hash'])
+        if cfg.get('manifest_hash'):
+            manifest_hashes.add(cfg['manifest_hash'])
+        protocol = cfg['protocol']
+        batches = [int(b) for b in protocol['batch_rows']]
+        rounds = int(protocol['ingest_rounds'])
+        if expected_batches is None:
+            expected_batches = batches
+            expected_rounds = rounds
+        elif batches != expected_batches or rounds != expected_rounds:
+            raise RuntimeError('Mismatched E3 batch_rows or ingest_rounds across runs')
+
+        complete_path = run_dir / 'ingest' / f'{scale}_complete.json'
+        csv_path = run_dir / 'ingest' / f'{scale}.csv'
+        if not complete_path.exists() or not csv_path.exists():
+            raise RuntimeError(f'Incomplete E3 run in {run_dir}: missing {scale}.csv or {scale}_complete.json')
+        expected_cases = len(batches) * rounds
+        if int(read(complete_path).get('cases', 0)) != expected_cases:
+            raise RuntimeError(f'Incomplete E3 run in {run_dir}: expected {expected_cases} cases')
+        rows = csv_read(csv_path)
+        if len(rows) != expected_cases:
+            raise RuntimeError(f'Incomplete E3 CSV in {run_dir}: expected {expected_cases} rows, got {len(rows)}')
+        if {(int(r['repeat']), int(r['batch_rows'])) for r in rows} != {(i, b) for i in range(rounds) for b in batches}:
+            raise RuntimeError(f'Incomplete E3 repeat/batch matrix in {run_dir}')
+
+        for r in rows:
+            uid = r.get('table_uuid')
+            if uid:
+                if uid in seen_uuids:
+                    raise RuntimeError(f'Duplicate table_uuid across E3 runs: {uid}')
+                seen_uuids.add(uid)
+            enriched = {'run_number': run_idx, 'run': run_id}
+            enriched.update(r)
+            all_cases.append(enriched)
+
+    if len(protocol_hashes) > 1:
+        raise RuntimeError('E3 runs do not share the same protocol_hash')
+    if len(manifest_hashes) > 1:
+        raise RuntimeError('E3 runs do not share the same manifest_hash')
+
+    per_run_rows = []
+    mean_metrics = [
+        'ingest_ack_s',
+        'throughput_rows_s',
+        'active_bytes_stable',
+        'parts_at_ack',
+        'parts_stable',
+        'merge_events',
+        'merge_row_amplification',
+        'merge_duration_sum_ms',
+    ]
+    for run_idx, run_id in enumerate(run_ids, 1):
+        for batch in sorted(expected_batches):
+            sub = [r for r in all_cases if r['run_number'] == run_idx and int(r['batch_rows']) == batch]
+            entry = {
+                'run_number': run_idx,
+                'run': run_id,
+                'batch_rows': batch,
+                'inner_repeats': len(sub),
+            }
+            for m in mean_metrics:
+                entry[f'{m}_mean'] = statistics.mean(float(r[m]) for r in sub)
+            per_run_rows.append(entry)
+
+    aggregate_rows = []
+    for batch in sorted(expected_batches):
+        sub = [r for r in all_cases if int(r['batch_rows']) == batch]
+        run_means = [r for r in per_run_rows if int(r['batch_rows']) == batch]
+        entry = {
+            'batch_rows': batch,
+            'independent_runs': len(run_ids),
+            'inner_repeats_per_run': expected_rounds,
+            'total_observations': len(sub),
+        }
+        for m in mean_metrics:
+            means = [float(r[f'{m}_mean']) for r in run_means]
+            entry[f'{m}_grand_mean'] = statistics.mean(means)
+            entry[f'{m}_between_run_sd'] = statistics.stdev(means) if len(means) > 1 else 0.0
+        entry['merge_duration_sum_s_grand_mean'] = entry['merge_duration_sum_ms_grand_mean'] / 1000.0
+        for m in ['ingest_ack_s', 'throughput_rows_s']:
+            dist = distribution([float(r[m]) for r in sub])
+            entry[f'{m}_median'] = dist['median']
+            entry[f'{m}_q1'] = dist['q1']
+            entry[f'{m}_q3'] = dist['q3']
+            entry[f'{m}_iqr'] = dist['iqr']
+        aggregate_rows.append(entry)
+
+    verification = {
+        'status': 'PASS',
+        'scale': scale,
+        'runs': run_ids,
+        'independent_runs': len(run_ids),
+        'inner_repeats_per_run': expected_rounds,
+        'cases': len(all_cases),
+        'unique_table_uuids': len(seen_uuids),
+        'same_protocol': len(protocol_hashes) <= 1,
+        'same_input_manifest': len(manifest_hashes) <= 1,
+        'aggregated_at': utc(),
+    }
+
+    if output_dir is not None:
+        out = Path(output_dir)
+        if out.exists() and any(out.iterdir()):
+            raise RuntimeError(f'Output directory already exists and is non-empty: {out}')
+        out.mkdir(parents=True, exist_ok=True)
+        csv_write(out / f'all_{len(all_cases)}_cases.csv', all_cases)
+        csv_write(out / 'per_run_summary.csv', per_run_rows)
+        csv_write(out / 'aggregate_summary.csv', aggregate_rows)
+        save(out / 'verification.json', verification)
+
+    return dict(all_cases=all_cases, per_run=per_run_rows, aggregate=aggregate_rows, verification=verification)
+
+
 def calibrate(run):
     target=run.path('model','model.json')
     if target.exists() or run.path('queries','keys_30m_journal.jsonl').exists():

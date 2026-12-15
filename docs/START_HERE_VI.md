@@ -113,13 +113,20 @@ python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
 
 ### 5.3. Tái lập Thực nghiệm E3 (Batch Ingestion — Thành viên Tài)
 
-Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Chạy lệnh sau trên máy đã chuẩn bị dữ liệu trong `data/`.
+Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Mỗi lần gọi `scripts/run_member.sh tai` thực thi **1 đợt gồm 9 lượt nạp** (3 cỡ lô × 3 vòng xoay Latin). Để tái lập đầy đủ **3 đợt × 9 lượt = 27 lượt** như Bảng 3.9 trong báo cáo, chạy tuần tự 3 mã phiên độc lập rồi tổng hợp kết quả trên máy đã chuẩn bị dữ liệu trong `data/`:
 
 ```bash
-bash scripts/run_member.sh tai laptop_i5 main01
+# 1. Chạy đủ 3 đợt độc lập (tổng 27 lượt nạp 30M dòng) và hậu kiểm từng đợt
+for r in main01 main02 main03; do
+  bash scripts/run_member.sh tai laptop_i5 "$r"
+  python3 scripts/e3_check_results.py --machine laptop_i5 --run "$r" --scale 30m
+done
+
+# 2. Tổng hợp 27 lượt (trung bình chung, SD giữa 3 đợt, trung vị và IQR theo Bảng 3.9)
+python3 scripts/aggregate_e3_runs.py --machine laptop_i5 --runs main01 main02 main03 --scale 30m
 ```
 
-Script chạy `python3 scripts/audit_e3_sources.py` trước `init`. Bước này đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay của 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` dùng `configs/protocol.e3.v2.json` và lưu bản sao manifest cho phiên chạy. Cuối cùng script chạy `ingest` và `summarize`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
+Ở mỗi đợt, `run_member.sh` chạy `python3 scripts/audit_e3_sources.py` trước `init` để đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` tự chọn `configs/protocol.e3.v2.json`, lưu bản sao manifest riêng cho đợt, rồi chạy `ingest` (9 lượt) và `summarize`. Cuối cùng, `scripts/aggregate_e3_runs.py` kiểm tra tính nhất quán giao thức, manifest và UUID bảng giữa 3 đợt, đồng thời xuất `all_27_cases.csv`, `per_run_summary.csv`, `aggregate_summary.csv` và `verification.json` vào một thư mục riêng trong `results/tai/laptop_i5/`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
 
 ---
 

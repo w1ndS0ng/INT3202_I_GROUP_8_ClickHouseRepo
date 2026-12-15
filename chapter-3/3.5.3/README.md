@@ -9,8 +9,12 @@
   - [`summarize_and_plot_e3.py`](scripts/summarize_and_plot_e3.py)
 - **Results:** **65 tệp** minh chứng bản cuối ([`files.sha256.json`](results/files.sha256.json)).
 
-## Kiểm tra
+## Kiểm tra và tổng hợp 3 đợt (Bảng 3.9)
 
 ```bash
+# Kiểm tra danh mục minh chứng đã lưu
 python chapter-3/3.5.3/scripts/summarize_and_plot_e3.py
+
+# Tổng hợp 3 đợt E3 độc lập (27 lượt) sau khi chạy đủ 3 phiên
+python3 scripts/aggregate_e3_runs.py --machine laptop_i5 --runs main01 main02 main03 --scale 30m
 ```

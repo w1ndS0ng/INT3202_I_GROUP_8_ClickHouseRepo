@@ -197,44 +197,76 @@ python3 scripts/study.py status
 ---
 
 ### MÀN 5: THỰC NGHIỆM E3 — CƠ CHẾ GOM LÔ (BATCHING) VÀ HỢP NHẤT NỀN (BACKGROUND MERGES)
-**Mục tiêu**: Trực quan hóa tiến trình sinh part và hoạt động tự động của luồng hợp nhất nền trong ClickHouse.
+**Mục tiêu**: Trực quan hóa tiến trình sinh part từ các lệnh `INSERT` liên tiếp và hoạt động bất đồng bộ của luồng hợp nhất nền (*background merge*) trong ClickHouse trên một bảng tách biệt theo từng phiên demo.
 
-1. **Tạo bảng tạm và nạp theo lô nhỏ (10.000 dòng/lệnh)**:
+1. **Tạo bảng riêng cho phiên demo hiện tại và nạp 10 lô nhỏ (10.000 dòng/lệnh)**:
    ```bash
+   # Tạo tên bảng duy nhất theo phiên để tránh đụng độ bảng cũ khi chạy lại demo
+   export DEMO_MERGE_TABLE="demo_merge_$(date +%Y%m%d_%H%M%S)_$$"
+   echo "Bảng demo của phiên hiện tại: default.${DEMO_MERGE_TABLE}"
+
    clickhouse-client --config-file="$CH_CONFIG" --query="
-   CREATE TABLE default.demo_merge_stream (
+   CREATE TABLE default.${DEMO_MERGE_TABLE} (
        EventTime DateTime, EventDate Date, CounterID Int32, ResolutionWidth Int16
    ) ENGINE = MergeTree() ORDER BY (CounterID, EventDate);
    "
-   # Nạp liên tục 10 lô nhỏ
+
+   # Nạp liên tục 10 lô nhỏ (mỗi lệnh INSERT sinh 1 sự kiện NewPart gồm 10.000 dòng)
    for i in {1..10}; do
        clickhouse-client --config-file="$CH_CONFIG" --query="
-       INSERT INTO default.demo_merge_stream SELECT EventTime, EventDate, CounterID, ResolutionWidth FROM mtr_ha_laptop1_main01.keys_30m_k1 LIMIT 10000;
+       INSERT INTO default.${DEMO_MERGE_TABLE}
+       SELECT EventTime, EventDate, CounterID, ResolutionWidth
+       FROM mtr_ha_laptop1_main01.keys_30m_k1
+       LIMIT 10000;
        "
    done
    ```
 
-2. **Xem số part tức thời sinh ra**:
-   ```sql
-   SELECT name, active, rows FROM system.parts WHERE database = 'default' AND table = 'demo_merge_stream';
+2. **Xem trạng thái part hiện có trong `system.parts`**:
+   ```bash
+   clickhouse-client --config-file="$CH_CONFIG" --query="
+   SELECT name, level, active, rows
+   FROM system.parts
+   WHERE database = 'default' AND table = '${DEMO_MERGE_TABLE}'
+   ORDER BY active DESC, name;
+   "
    ```
-   *Hiện tượng quan sát*: Xuất hiện 10 part độc lập (`all_1_1_0`, `all_2_2_0`, ..., `all_10_10_0`).
+   *Hiện tượng quan sát thực tế*:
+   - Tổng số dòng ở các part đang hoạt động (`active = 1`) luôn bằng **100.000 dòng** (từ 10 lệnh `INSERT`), nhưng số lượng part `active = 1` **không cố định ở con số 10**.
+   - Nếu luồng background merge chưa kịp gộp trong lúc vòng lặp chạy, màn hình có thể hiển thị tối đa 10 part mức gốc (`level = 0`, ví dụ `all_1_1_0` ... `all_10_10_0`).
+   - Trên thực tế, ClickHouse thường đã kích hoạt merge nền ngay khi các lô đang được nạp, nên số part `active = 1` có thể nhỏ hơn 10 (xuất hiện các part đã gộp có `level >= 1`, kèm các part nguồn cũ ở trạng thái `active = 0` chờ dọn dẹp). Đây cũng chính là hiện tượng ghi nhận trong Bảng 3.9 của báo cáo (số part sau ACK thấp hơn nhiều so với số lệnh `INSERT`).
 
-3. **Theo dõi lịch sử hợp nhất nền qua bảng `system.part_log`**:
-   ```sql
-   SELECT 
+3. **Xả bộ đệm log và theo dõi đầy đủ `NewPart` / `MergeParts` trong `system.part_log`**:
+   ```bash
+   # Đẩy bộ đệm log xuống bảng hệ thống trước khi truy vấn
+   clickhouse-client --config-file="$CH_CONFIG" --query="SYSTEM FLUSH LOGS;"
+
+   # Kiểm tra 10 sự kiện tạo part gốc (NewPart) và các lượt gộp nền đã xảy ra (MergeParts)
+   clickhouse-client --config-file="$CH_CONFIG" --query="
+   SELECT
        event_type,
        merge_reason,
        duration_ms,
-       source_part_names,
-       result_part_name,
-       rows_read,
-       rows_written
-   FROM system.part_log 
-   WHERE database = 'default' AND table = 'demo_merge_stream' AND event_type = 'MergeParts'
-   ORDER BY event_time DESC LIMIT 5;
+       merged_from,
+       part_name,
+       rows,
+       read_rows
+   FROM system.part_log
+   WHERE database = 'default'
+     AND table = '${DEMO_MERGE_TABLE}'
+     AND event_type IN ('NewPart', 'MergeParts')
+   ORDER BY event_time_microseconds ASC;
+   "
    ```
-   *Giải thích cho hội đồng*: Luồng background merge tự động phát hiện các part nhỏ có kích thước tương đồng, đọc giải nén các part nguồn, trộn sắp xếp và ghi ra part hợp nhất mới (`all_1_10_1`), sau đó đánh dấu các part cũ là không hoạt động (`active = 0`) để dọn dẹp sau 8 phút.
+   *Giải thích cho hội đồng*:
+   - Các bản ghi `NewPart` chứng minh cả **10 lệnh `INSERT`** đều đã tạo ra 10 part bất biến ban đầu (mỗi part 10.000 dòng).
+   - Các bản ghi `MergeParts` cho thấy bộ chọn merge nền (*background merge selector*) tự động gom các nhóm part liền kề theo lịch trình bất đồng bộ (tên part kết quả và số lượt merge phụ thuộc vào nhịp nạp và tải máy tại thời điểm demo — không giả định luôn gộp đúng một lần thành `all_1_10_1`). Nếu vừa nạp xong mà chưa thấy `MergeParts`, chờ vài giây rồi chạy lại `SYSTEM FLUSH LOGS` và câu truy vấn trên.
+   - Sau mỗi lượt merge, các part nguồn cũ được đánh dấu không hoạt động (`active = 0`) để không chặn các truy vấn đọc đang chạy và được tiến trình nền dọn dẹp sau khoảng thời gian `old_parts_lifetime` (mặc định 8 phút).
+
+4. **Dọn dẹp bảng tạm của riêng phiên demo sau khi kết thúc Màn 5**:
+   ```bash
+   clickhouse-client --config-file="$CH_CONFIG" --query="DROP TABLE IF EXISTS default.${DEMO_MERGE_TABLE};"
+   ```
 
 ---
 

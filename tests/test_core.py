@@ -7,7 +7,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from mtstudy.common import fixed_batches, identifier, distribution, read, ROOT, new_addon_dir, temporary_database, save, object_sha
+from mtstudy.common import fixed_batches, identifier, distribution, read, ROOT, new_addon_dir, temporary_database, save, object_sha, csv_read, csv_write
+from mtstudy.analysis import aggregate_e3_runs
 from mtstudy.model import fit,predict
 from mtstudy.runner import ddl,workloads,initialize
 from mtstudy.dataset import make_samples, restore_locked_order
@@ -121,6 +122,48 @@ class ReproductionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     restore_locked_order(path, 2, invalid)
                 self.assertEqual(path.read_bytes(), b'ccddaabb')
+
+    def test_aggregate_e3_runs_matches_archived_27_cases(self):
+        archived = csv_read(ROOT / 'chapter-3/3.5.2/results/ver2_three_runs/Tat_ca_27_case_ver2.csv')
+        ref = {int(r['batch_rows']): r for r in csv_read(ROOT / 'chapter-3/3.5.3/results/ver2_three_runs/Trung_binh_3_run_3_batch_ver2.csv')}
+        protocol = read(ROOT / 'configs/protocol.e3.v2.json')
+        p_hash = object_sha(protocol)
+        m_hash = 'same-manifest-hash'
+        run_names = ['e3main_v2_20261117', 'e3repeat2_v2_20261117', 'e3repeat3_v2_20261117']
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            run_dirs = []
+            for rn in run_names:
+                rdir = tmp_path / rn
+                save(rdir / 'config.json', {'run': rn, 'protocol': protocol, 'protocol_hash': p_hash, 'manifest_hash': m_hash})
+                sub = [{k: v for k, v in row.items() if k not in ('run_number', 'run')} for row in archived if row['run'] == rn]
+                csv_write(rdir / 'ingest/30m.csv', sub)
+                save(rdir / 'ingest/30m_complete.json', {'cases': len(sub)})
+                run_dirs.append(rdir)
+            out_dir = tmp_path / 'agg'
+            res = aggregate_e3_runs(run_dirs, scale='30m', output_dir=out_dir)
+            self.assertEqual(res['verification']['cases'], 27)
+            self.assertEqual(res['verification']['independent_runs'], 3)
+            self.assertEqual(res['verification']['unique_table_uuids'], 27)
+            self.assertTrue((out_dir / 'all_27_cases.csv').exists())
+            self.assertTrue((out_dir / 'per_run_summary.csv').exists())
+            self.assertTrue((out_dir / 'aggregate_summary.csv').exists())
+            self.assertTrue((out_dir / 'verification.json').exists())
+            for row in res['aggregate']:
+                r = ref[row['batch_rows']]
+                self.assertEqual(row['total_observations'], 9)
+                self.assertAlmostEqual(row['ingest_ack_s_grand_mean'], float(r['ingest_ack_s_grand_mean']), places=6)
+                self.assertAlmostEqual(row['ingest_ack_s_between_run_sd'], float(r['ingest_ack_s_between_run_sd']), places=6)
+                self.assertAlmostEqual(row['throughput_rows_s_grand_mean'], float(r['throughput_rows_s_grand_mean']), places=6)
+                self.assertAlmostEqual(row['merge_row_amplification_grand_mean'], float(r['merge_row_amplification_grand_mean']), places=6)
+                self.assertAlmostEqual(row['merge_duration_sum_ms_grand_mean'], float(r['merge_duration_sum_ms_grand_mean']), places=6)
+            # Refuses to overwrite non-empty output directory
+            with self.assertRaises(RuntimeError):
+                aggregate_e3_runs(run_dirs, scale='30m', output_dir=out_dir)
+            # Refuses mismatched protocol hash
+            save(run_dirs[1] / 'config.json', {'run': run_names[1], 'protocol': protocol, 'protocol_hash': 'different', 'manifest_hash': m_hash})
+            with self.assertRaises(RuntimeError):
+                aggregate_e3_runs(run_dirs, scale='30m')
 
 
 if __name__=='__main__':

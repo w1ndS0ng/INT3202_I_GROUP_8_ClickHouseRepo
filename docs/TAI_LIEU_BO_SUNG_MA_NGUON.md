@@ -78,7 +78,8 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │           └── ch5_poc_clickstream.json    # Log PoC Clickstream 10.000 eps
 ├── scripts/                    # Scripts thực thi nghiên cứu và công cụ phụ trợ
 │   ├── study.py                # Điểm vào CLI chính của dự án
-│   ├── run_member.sh           # Script chạy tự động theo phân công thành viên
+│   ├── run_member.sh           # Script chạy tự động theo phân công thành viên (1 đợt E3 = 9 lượt)
+│   ├── aggregate_e3_runs.py    # Tổng hợp 3 đợt E3 (27 lượt) theo Bảng 3.9
 │   ├── smoke_test.py           # Test nhanh toàn bộ pipeline trên dữ liệu giả
 │   ├── compare_databases.py    # Benchmark đối chứng PostgreSQL
 │   ├── exp_uet_supplement.py
@@ -98,7 +99,7 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── model.py                # Mô hình chi phí toán học tuyến tính
 │   └── analysis.py             # Tổng hợp số liệu, vẽ biểu đồ, xuất LaTeX
 ├── tests/                      # Bộ kiểm thử đơn vị tự động
-│   ├── test_core.py            # Unit tests kiểm tra logic cốt lõi (5 tests)
+│   ├── test_core.py            # Unit tests kiểm tra logic cốt lõi & tái lập (11 tests)
 │   └── test_comparison.py      # Unit tests kiểm tra logic đối chứng PostgreSQL (7 tests)
 ├── requirements.txt            # Thư viện phụ thuộc cho runner chính
 ├── requirements-comparison.txt # Thư viện phụ thuộc cho đối chứng PostgreSQL (psycopg[binary]==3.3.9)
@@ -238,15 +239,15 @@ Ngoài runner lõi, repository bổ sung 5 kịch bản thực nghiệm chuyên 
 ### 4.4. `scripts/exp_ch5_poc_clickstream.py`
 - **Mục tiêu**: Script kiểm chứng ngoại tuyến (offline verifier) và tóm tắt số liệu cho hồ sơ log đã đóng băng của PoC 36.000.000 sự kiện clickstream (`artifacts/addons/laptop1/ch5_poc_clickstream.json`), kiểm tra các bất biến của 4 bảng kết quả trong Chương 5 và Phụ lục B:
   - Tỷ lệ thu gọn dòng **600×** (36.000.000 sự kiện xuống 60.000 bản ghi trạng thái `AggregatingMergeTree`, Bảng 5.1).
-  - Độ trễ Dashboard HTTP dưới tải đọc đồng thời `C = 1..128` (`g = 256`, `C = 16`, `p95 = 19,95 ms < 50 ms`, Bảng 5.3) và stream Compact vs Wide (Bảng 5.4).
-  - Độ chính xác `uniqHLL12` (`0,76%`) và tính đúng đắn bù trừ đại số của giao dịch hoàn trả (`refund`) không phát sinh `MUTATION` (Bảng B.1). *(Ghi chú: Kịch bản chạy trực tiếp trên ClickHouse cho Compact→Wide streaming và `ReplacingMergeTree FINAL` nằm ở `scripts/exp_ch5_compact_wide_and_final.py`.)*
+  - Độ trễ Dashboard HTTP dưới tải đọc đồng thời `C = 1..128` (`g = 256`, `C = 16`, `p95 = 19,95 ms < 50 ms`, Bảng 5.2) và stream Compact vs Wide (Bảng 5.3).
+  - Độ chính xác `uniqHLL12` (`0,76%`) và tính đúng đắn bù trừ đại số của giao dịch hoàn trả (`refund`) không phát sinh `MUTATION` (Bảng B.1). *(Ghi chú: Kịch bản chạy trực tiếp trên ClickHouse cho Compact→Wide streaming và `ReplacingMergeTree FINAL` ở Bảng B.2 nằm ở `scripts/exp_ch5_compact_wide_and_final.py`.)*
 - **Đầu vào kiểm chứng**: Tệp `artifacts/addons/laptop1/ch5_poc_clickstream.json`.
 
 ### 4.5. `scripts/plot_figures_ch3_ch5.py`
-- **Mục tiêu**: Tự động trích xuất các số đo định lượng từ các tệp log JSON/CSV và kết xuất trực tiếp các biểu đồ chuẩn mực khoa học (200 DPI và 450 DPI) bằng thư viện `matplotlib`:
-  - **Hình 3.3**: Đánh đổi giữa Độ mịn Granule ($g$), Số lượng Marks và Khả năng Cắt tỉa ($P_{\text{granule}}$).
-  - **Hình 5.2**: Hiệu năng nạp micro-batch và độ trễ đọc của 16 luồng đồng thời trong quá trình chuyển dịch Compact $\to$ Wide Part.
-- **Đầu ra**: `report/fig3_3.png`, `report/fig5_2.png`.
+- **Mục tiêu**: Tự động trích xuất các số đo định lượng từ các tệp log JSON/CSV và kết xuất trực tiếp các biểu đồ chuẩn mực khoa học (200 DPI) bằng thư viện `matplotlib`:
+  - **Hình 3.3**: Dự báo độ trễ truy vấn E1 ở bên trái và ngoại suy thời gian nạp E3 ở bên phải.
+  - **Hình 5.2**: Độ trễ/thông lượng khi tăng số kết nối đồng thời và các phân vị độ trễ ghi–đọc dưới luồng micro-batch 500 ms.
+- **Đầu ra**: Các bản dựng mới trong `results/addons/figures_*/` (`fig3_3.png`, `fig5_2.png`).
 
 ---
 
@@ -343,13 +344,20 @@ python3 scripts/study.py summarize --member tuan --machine wsl_xeon --run main01
 
 ### 6.3. Thực nghiệm E3: Tác động của Batch Ingestion & Merges (Thành viên Tài)
 
-Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Chạy lệnh sau trên máy đã chuẩn bị dữ liệu trong `data/`.
+Dùng ClickHouse `26.10.3.7` và bật `system.part_log`. Mỗi lần gọi `scripts/run_member.sh tai` thực thi **1 đợt gồm 9 lượt nạp** (3 cỡ lô × 3 vòng). Để tái lập đầy đủ **3 đợt × 9 lượt = 27 lượt** như Bảng 3.9 trong báo cáo, chạy tuần tự 3 mã phiên độc lập rồi tổng hợp kết quả trên máy đã chuẩn bị dữ liệu trong `data/`:
 
 ```bash
-bash scripts/run_member.sh tai laptop_i5 main01
+# Chạy đủ 3 đợt độc lập (tổng 27 lượt nạp 30M dòng) và hậu kiểm từng đợt
+for r in main01 main02 main03; do
+  bash scripts/run_member.sh tai laptop_i5 "$r"
+  python3 scripts/e3_check_results.py --machine laptop_i5 --run "$r" --scale 30m
+done
+
+# Tổng hợp 27 lượt thành trung bình chung, SD giữa 3 đợt, trung vị và IQR như Bảng 3.9
+python3 scripts/aggregate_e3_runs.py --machine laptop_i5 --runs main01 main02 main03 --scale 30m
 ```
 
-Script chạy `python3 scripts/audit_e3_sources.py` trước `init`. Bước này đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay của 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` dùng `configs/protocol.e3.v2.json` và lưu bản sao manifest cho phiên chạy. Cuối cùng script chạy `ingest` và `summarize`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
+Ở mỗi đợt, `run_member.sh` chạy `python3 scripts/audit_e3_sources.py` trước `init` để đối chiếu Parquet với RowBinary, kiểm tra dấu vân tay của 30 triệu dòng và ghi `fingerprints` vào `data/manifest.json`. Sau đó `init` dùng `configs/protocol.e3.v2.json`, lưu bản sao manifest riêng cho phiên chạy rồi chạy `ingest` (9 lượt) và `summarize`. Cuối cùng `scripts/aggregate_e3_runs.py` kiểm tra tính nhất quán giữa 3 đợt và xuất `all_27_cases.csv`, `per_run_summary.csv`, `aggregate_summary.csv` cùng `verification.json` vào thư mục mới trong `results/tai/laptop_i5/`. Nếu đã khởi tạo phiên thiếu `fingerprints`, hãy dùng mã phiên mới.
 
 ### 6.4. Thực nghiệm Mở rộng & Đối chứng Đa hệ quản trị
 Hai script DuckDB và MergeTree dùng bảng 10M hoặc 30M của E1 trên máy `laptop1`. Biến `E1_RUN` mặc định là `main01` và phải khớp phiên E1 đã đo. Ba script đo mở rộng lưu kết quả mới vào các thư mục riêng trong `results/addons/`. Script tạo database tạm sẽ chỉ dọn database do chính lần chạy đó tạo.
@@ -364,7 +372,7 @@ python3 scripts/exp_mergetree_features.py
 # Khảo sát PoC Chương 5: Streaming Micro-batching & ReplacingMergeTree FINAL
 python3 scripts/exp_ch5_compact_wide_and_final.py
 
-# Kiểm chứng & tóm tắt log PoC Clickstream 36M (Bảng 5.1, 5.3, 5.4, B.1)
+# Kiểm chứng & tóm tắt log PoC Clickstream 36M (Bảng 5.1, 5.2, 5.3, B.1)
 python3 scripts/exp_ch5_poc_clickstream.py
 
 # Xuất hệ thống biểu đồ Hình 3.3 và 5.2
