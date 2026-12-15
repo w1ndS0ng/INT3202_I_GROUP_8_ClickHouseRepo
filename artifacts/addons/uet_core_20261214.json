@@ -1,0 +1,866 @@
+{
+  "mode": "core",
+  "version": "26.10.3.7\tUTC",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpus": 8,
+  "start": "2026-12-14T15:49:26Z",
+  "input": {
+    "shards": [
+      0,
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      1,
+      11,
+      21,
+      31,
+      41,
+      51,
+      61,
+      71,
+      81,
+      91,
+      2,
+      12,
+      22,
+      32,
+      42,
+      52,
+      62,
+      72,
+      82,
+      92
+    ],
+    "bytes": 527655982,
+    "sha256": "2ad0bf3c25ccb1387f48a1918f9264dcf24259d3794ec14584f8c4421c8b3bc4"
+  },
+  "duckdb": "2.0.1",
+  "build": [
+    {
+      "round": 1,
+      "name": "CH0",
+      "ms": 2859.776586999999,
+      "optimize_ms": 5341.935391999982,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 1,
+      "name": "DUCK1",
+      "ms": 4361.884010999973,
+      "checkpoint_ms": 11.84729999999945,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 1,
+      "name": "CH1",
+      "ms": 3525.5013279999616,
+      "optimize_ms": 7747.280382999975,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 1,
+      "name": "DUCK0",
+      "ms": 3025.034436999988,
+      "checkpoint_ms": 12.679101000003357,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 2,
+      "name": "DUCK0",
+      "ms": 2825.063895000028,
+      "checkpoint_ms": 13.591705000010279,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 2,
+      "name": "CH1",
+      "ms": 3718.232148000027,
+      "optimize_ms": 8089.650495000001,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 2,
+      "name": "DUCK1",
+      "ms": 4643.181555000012,
+      "checkpoint_ms": 15.28369999999768,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 2,
+      "name": "CH0",
+      "ms": 2566.5082009999765,
+      "optimize_ms": 6071.181200000012,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 3,
+      "name": "DUCK1",
+      "ms": 4726.381898,
+      "checkpoint_ms": 13.945999999975811,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 3,
+      "name": "CH0",
+      "ms": 2816.9014439999955,
+      "optimize_ms": 6083.845922000023,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 3,
+      "name": "DUCK0",
+      "ms": 2958.491568999989,
+      "checkpoint_ms": 13.231297999993785,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    },
+    {
+      "round": 3,
+      "name": "CH1",
+      "ms": 3825.663672000019,
+      "optimize_ms": 7824.733707999996,
+      "check": [
+        30000000,
+        45209977242,
+        3181304951857
+      ]
+    }
+  ],
+  "parts": "all_1_27_2\t30000000\t3663\tWide",
+  "cache": {
+    "w1": [
+      [
+        {
+          "value": "38841\t60548808",
+          "ms": 3.299500000025546,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2714300
+        },
+        {
+          "value": "38841\t60548808",
+          "ms": 3.3128000000033353,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2802700
+        }
+      ],
+      [
+        {
+          "value": "38841\t60548808",
+          "ms": 2.8575000000046202,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2358700
+        },
+        {
+          "value": "38841\t60548808",
+          "ms": 26.0876000000394,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 25577700
+        }
+      ],
+      [
+        {
+          "value": "38841\t60548808",
+          "ms": 3.123000000016418,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2580500
+        },
+        {
+          "value": "38841\t60548808",
+          "ms": 2.662199999974746,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2217500
+        }
+      ],
+      [
+        {
+          "value": "38841\t60548808",
+          "ms": 2.7886999999964246,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2318400
+        },
+        {
+          "value": "38841\t60548808",
+          "ms": 2.7474999999981264,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 2311500
+        }
+      ],
+      [
+        {
+          "value": "38841\t60548808",
+          "ms": 3.7222000000269873,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 3114700
+        },
+        {
+          "value": "38841\t60548808",
+          "ms": 3.7231000000019776,
+          "rows": 49152,
+          "bytes": 294912,
+          "ns": 3100700
+        }
+      ]
+    ],
+    "w2": [
+      [
+        {
+          "value": "11464429\t17359982737",
+          "ms": 44.701900000006844,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 44026500
+        },
+        {
+          "value": "11464429\t17359982737",
+          "ms": 52.230199999996785,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 51607900
+        }
+      ],
+      [
+        {
+          "value": "11464429\t17359982737",
+          "ms": 55.80779999996821,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 55126000
+        },
+        {
+          "value": "11464429\t17359982737",
+          "ms": 77.89449999995668,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 77005300
+        }
+      ],
+      [
+        {
+          "value": "11464429\t17359982737",
+          "ms": 48.221399999988535,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 47664500
+        },
+        {
+          "value": "11464429\t17359982737",
+          "ms": 49.34090000000424,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 48661500
+        }
+      ],
+      [
+        {
+          "value": "11464429\t17359982737",
+          "ms": 48.79760000000033,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 48216400
+        },
+        {
+          "value": "11464429\t17359982737",
+          "ms": 48.69780000001356,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 48026400
+        }
+      ],
+      [
+        {
+          "value": "11464429\t17359982737",
+          "ms": 47.41809900002636,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 46832700
+        },
+        {
+          "value": "11464429\t17359982737",
+          "ms": 44.43330000003698,
+          "rows": 14377856,
+          "bytes": 57511424,
+          "ns": 43644700
+        }
+      ]
+    ]
+  },
+  "deletes": [
+    {
+      "round": 1,
+      "mode": "mutation",
+      "delete": {
+        "value": "",
+        "ms": 4966.370142000016,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 4965755700
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 108.35360300001184,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 107745600
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 116.71440399999256,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 115809100
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 113.29510300004131,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 112582700
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 111.69450299996697,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 111086100
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 109.7664040000268,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 109224500
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "29999800\t425052967"
+    },
+    {
+      "round": 1,
+      "mode": "light",
+      "delete": {
+        "value": "",
+        "ms": 302.2499080000216,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 301660900
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 118.58800299995664,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 118026900
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 114.54350400003932,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 113982100
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 120.72640299999193,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 120155400
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 113.95050400000173,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 113296600
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 136.19930400000158,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 135538500
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "30000000\t425064931"
+    },
+    {
+      "round": 2,
+      "mode": "light",
+      "delete": {
+        "value": "",
+        "ms": 360.34951000004867,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 359285800
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 176.78540499997553,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 176013200
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 154.44020500001443,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 153786600
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 115.96160299995972,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 115380200
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 120.19400399998403,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 119616800
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 118.78810299998577,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 118079800
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "30000000\t425064931"
+    },
+    {
+      "round": 2,
+      "mode": "mutation",
+      "delete": {
+        "value": "",
+        "ms": 4807.0752489999795,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 4806462700
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 100.58890300001622,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 99949300
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 104.83490299998266,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 104200300
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 103.16370300000699,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 102628000
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 101.08470299996952,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 100479800
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 109.40040399998452,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 108776600
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "29999800\t425052967"
+    },
+    {
+      "round": 3,
+      "mode": "mutation",
+      "delete": {
+        "value": "",
+        "ms": 4924.248994000038,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 4923662500
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 102.15060000001586,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 101571100
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 102.6490010000316,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 101990600
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 102.41940099996327,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 101705800
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 101.14920000000893,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 100593600
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 106.33940099995698,
+          "rows": 29999800,
+          "bytes": 179998800,
+          "ns": 105653100
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "29999800\t425052967"
+    },
+    {
+      "round": 3,
+      "mode": "light",
+      "delete": {
+        "value": "",
+        "ms": 291.1015010000142,
+        "rows": 0,
+        "bytes": 0,
+        "ns": 290431000
+      },
+      "reads": [
+        {
+          "value": "6185519\t9351769274",
+          "ms": 125.37500100000898,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 124760900
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 123.75209999999015,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 123192900
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 116.3652010000078,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 115774500
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 112.2045010000079,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 111606000
+        },
+        {
+          "value": "6185519\t9351769274",
+          "ms": 118.48620000000665,
+          "rows": 30000000,
+          "bytes": 210000000,
+          "ns": 117880500
+        }
+      ],
+      "check": "29999800\t0",
+      "part": "30000000\t425064931"
+    }
+  ],
+  "spill": [
+    {
+      "round": 1,
+      "cap": 80,
+      "threshold": 0,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 76.34 MiB (attempt to allocate chunk of 0.00 B), maximum: 76.29 MiB: While executing AggregatingTransform",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 2277376,
+        "memory_usage": 79961650,
+        "query_duration_ms": 55,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 1,
+      "cap": 80,
+      "threshold": 60,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 76.82 MiB (attempt to allocate chunk of 4.00 MiB), maximum: 76.29 MiB: While executing AggregatingTransfo",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 1720320,
+        "memory_usage": 76354802,
+        "query_duration_ms": 32,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 1,
+      "cap": 350,
+      "threshold": 0,
+      "execution": {
+        "value": "",
+        "ms": 372.5917040000013,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 371822500
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 333160477,
+        "query_duration_ms": 372,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 1,
+      "cap": 350,
+      "threshold": 60,
+      "execution": {
+        "value": "",
+        "ms": 1321.4772119999907,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 1320767200
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 141413596,
+        "query_duration_ms": 1337,
+        "spills": 31,
+        "compressed": 165042524
+      }
+    },
+    {
+      "round": 2,
+      "cap": 80,
+      "threshold": 60,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 78.84 MiB (attempt to allocate chunk of 4.00 MiB), maximum: 76.29 MiB: While executing AggregatingTransfo",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 1802240,
+        "memory_usage": 78467525,
+        "query_duration_ms": 35,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 2,
+      "cap": 350,
+      "threshold": 0,
+      "execution": {
+        "value": "",
+        "ms": 395.280103999994,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 394168900
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 329025085,
+        "query_duration_ms": 394,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 2,
+      "cap": 350,
+      "threshold": 60,
+      "execution": {
+        "value": "",
+        "ms": 1406.7327129999967,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 1406016800
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 135588506,
+        "query_duration_ms": 1420,
+        "spills": 30,
+        "compressed": 165422462
+      }
+    },
+    {
+      "round": 2,
+      "cap": 80,
+      "threshold": 0,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 76.34 MiB (attempt to allocate chunk of 4.75 MiB), maximum: 76.29 MiB: While executing AggregatingTransfo",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 2334720,
+        "memory_usage": 76645158,
+        "query_duration_ms": 32,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 3,
+      "cap": 350,
+      "threshold": 0,
+      "execution": {
+        "value": "",
+        "ms": 362.33810400000266,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 361553800
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 329183461,
+        "query_duration_ms": 361,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 3,
+      "cap": 350,
+      "threshold": 60,
+      "execution": {
+        "value": "",
+        "ms": 1359.023112999978,
+        "rows": 10000000,
+        "bytes": 160000000,
+        "ns": 1358181800
+      },
+      "log": {
+        "type": "QueryFinish",
+        "exception_code": 0,
+        "read_rows": 10000000,
+        "memory_usage": 147459320,
+        "query_duration_ms": 1375,
+        "spills": 33,
+        "compressed": 164594259
+      }
+    },
+    {
+      "round": 3,
+      "cap": 80,
+      "threshold": 0,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 77.66 MiB (attempt to allocate chunk of 4.75 MiB), maximum: 76.29 MiB: While executing AggregatingTransfo",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 2392064,
+        "memory_usage": 79793188,
+        "query_duration_ms": 39,
+        "spills": 0,
+        "compressed": 0
+      }
+    },
+    {
+      "round": 3,
+      "cap": 80,
+      "threshold": 60,
+      "error": "Code: 241. DB::Exception: Query memory limit exceeded: would use 78.40 MiB (attempt to allocate chunk of 4.00 MiB), maximum: 76.29 MiB: While executing AggregatingTransfo",
+      "log": {
+        "type": "ExceptionWhileProcessing",
+        "exception_code": 241,
+        "read_rows": 1744896,
+        "memory_usage": 78007613,
+        "query_duration_ms": 31,
+        "spills": 0,
+        "compressed": 0
+      }
+    }
+  ],
+  "complete": true
+}
