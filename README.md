@@ -7,9 +7,11 @@
 > - **Võ Anh Tài** — Mã sinh viên: `24020303` — Phân công: Batch Ingestion, Cơ chế Background Merges (E3), Thiết kế & Triển khai PoC Clickstream 10.000 eps (Chương 5), Đo lường tài nguyên PostgreSQL (Chương 4)  
 > - **Võ Hoài Anh Tuấn** — Mã sinh viên: `24020348` — Phân công: Quản trị Dữ liệu ClickBench 30 Shard, Khảo sát Độ mịn Granule & Bộ nhớ Chỉ mục (E2), Thẩm định Manifest & Chuẩn IEEE, Đối chiếu PostgreSQL (Chương 4)  
 > - **Nguyễn Thị Ngọc Hà** — Mã sinh viên: `24020115` — Phân công: Sorting Key & Cắt tỉa Granule (E1), Mô hình Chi phí Hồi quy Tuyến tính OLS, Đối chứng Đa Hệ quản trị PostgreSQL 18.6 & DuckDB 2.0.1 (Chương 3–4), Tổng hợp Báo cáo  
-> **Báo cáo nghiên cứu khoa học hoàn chỉnh**: Phiên bản chính thức `[dbms] final 5` (55 trang LaTeX, 35 bảng số liệu, 15 hình và biểu đồ chuẩn khoa học)  
+> **Báo cáo cuối kỳ** · 58 trang, 38 bảng, 17 hình và 48 tài liệu tham khảo.<br>
 > **Kho lưu trữ GitHub chính thức**: [https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo)  
-> **Tài liệu báo cáo**: [Xem PDF biên dịch tự động mới nhất](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf) | [Mã nguồn LaTeX (main.tex)](report/main.tex) | [Báo cáo PDF lưu trữ](report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) | [Bản xem trước HTML](report/preview.html)
+> [Đọc báo cáo PDF](report/main.pdf) · [Mã nguồn LaTeX](report/main.tex) · [Slide thuyết trình](slides/presentation.pptx) · [Bản xem trước GitHub](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf)
+
+[Hướng dẫn tái lập](docs/THUC_NGHIEM_BO_SUNG.md) và [sáu tệp kết quả](artifacts/addons/README.md) trình bày các phép đo bổ sung ngày 14/12/2026. Bộ 24 slide được xuất trước đợt đo này. Dùng bảng 5.5 và 5.6 trong PDF để đối chiếu kết quả mới.
 
 ---
 
@@ -40,7 +42,7 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 - **E3 (`3.5`):** Kích thước lô `Batch INSERT`, tốc độ nạp và áp lực hợp nhất nền (*background merges*).
 - **Mô hình ước lượng & mở rộng (`3.6`):** Đánh giá sai số dự đoán thời gian thực thi theo quy mô dữ liệu, đối chiếu hồi cứu và kiểm chứng Skipping Index, Projection, External Spill (`3.6.6`).
 - **Đối chiếu đa hệ quản trị (`Chương 4`):** So sánh trực diện MergeTree với PostgreSQL Heap kết hợp chỉ mục BRIN/B-tree (`4.1–4.5`) và hệ cột nhúng DuckDB `2.0.1` (`4.6`) trên cùng tập dữ liệu 30M dòng.
-- **Case Study nâng cao (`Chương 5`):** Kiến trúc luồng clickstream 3 tầng (`Kafka Engine → Streaming MV → AggregatingMergeTree`), kiểm chứng hợp nhất `Compact → Wide Part` song song 16 luồng đọc và `ReplacingMergeTree FINAL`.
+- **Clickstream và giao dịch** · Chương 5 đối chiếu tải đọc liên tục với tải làm mới định kỳ, kiểm tra trường hợp gửi lặp và đo thời gian cập nhật từ PostgreSQL qua Kafka đến trình duyệt.
 
 ### Bảng tổng hợp các phát hiện định lượng cốt lõi
 
@@ -51,7 +53,9 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 | **E3: Batch Ingestion** | Tác động của kích thước lô nạp tới cơ chế hợp nhất nền (*Background Merges*) | Lô `1M` giảm $T_{\text{ACK}}$ trung bình **3,48×** (`98,51 s` vs `343,07 s`, `−71,3%`), tăng tốc độ nạp trung bình **4,44×** (`410.617` dòng/s), giảm số lượt merge nền từ **605 xuống 5** và hệ số đọc lặp $\Sigma r / N$ từ **4,517 xuống 1,000**. | Tránh chèn lô nhỏ lẻ khi nạp ngoại tuyến; gom lô lớn hoặc dùng Streaming MV. |
 | **Mô hình dự báo & mở rộng (3.6)** | Dự báo độ trễ `SELECT` từ `EXPLAIN ESTIMATE` và ngoại suy pha nạp | Mô hình tuyến tính $T_{\text{est}} = \alpha + \beta \cdot R_{\text{est}}$ trên holdout 30M (15 ca) đạt **MAE = 1,88 ms**, trung vị APE **7,38%**; ngược lại ngoại suy tuyến tính pha nạp E3 có **MAPE = 46,27%** do bản chất phi tuyến của merge nền và `fsync`. | Đọc `SELECT` dễ dự báo bằng ước lượng dòng đọc; pha nạp cần đo thực ở quy mô đích. |
 | **Đối chứng PostgreSQL (Ch. 4)** | So sánh trực diện kiến trúc hướng cột và hàng trên OLAP | ClickHouse `CH1` nhanh hơn `PG2 (B-tree)` từ **13,4×** (`W4`) đến **36,0×** (`W0`) trên truy vấn quét rộng và gọn đĩa hơn **5,25×** (`498,20 MiB` vs `2.616,27 MiB`, tiết kiệm **80,96%**; **4,85×** so với Heap `PG0` `2.417,38 MiB`); riêng tra cứu điểm siêu hẹp `W3` (`4.012` dòng), `PG2` đạt **1,16 ms** nhanh hơn `CH1` (`5,56 ms`) **4,79×**. | Dùng kiến trúc lai: ClickHouse cho phân tích rộng, PostgreSQL B-tree cho ACID & tra cứu điểm. |
-| **PoC Clickstream (Ch. 5)** | Ứng dụng MergeTree/Aggregating/Replacing cho luồng 10.000 eps | Thu gọn dữ liệu **600×** (`36M → 60.000` dòng/giờ, `2,15 MiB` với `ORDER BY (page_id, minute)`), tinh chỉnh `g = 256` đạt `p50 = 12,13 ms`, **`p95 = 19,95 ms`** (`< 50 ms`) tại **16 luồng đọc đồng thời** (tắt cache), và giữ `p95 = 35,67 ms` ngay khi merge Wide Part `77,57 MiB`. | Phối hợp đúng `ORDER BY`, `g` theo độ rộng dòng và `Compact Part` để đạt SLO `< 50 ms`. |
+| **Dashboard chỉ đọc** | Đợt E1, 16 kết nối, g = 256 | Phân vị 95 phía client là 19,95 ms. Đây là phép đo riêng với dữ liệu đã nạp. |
+| **Đọc trong lúc ghi** | 16 kết nối, 10.000 sự kiện/giây, truy vấn một giờ | Khi làm mới mỗi 250 ms, trung vị p95 của ba lượt là 32,96 ms với Compact và 43,99 ms với Wide ở 64 QPS. Khi đọc liên tục, hai giá trị lần lượt là 56,47 và 65,22 ms. |
+| **Từ giao dịch đến trình duyệt** | PostgreSQL → CDC → Kafka → ClickHouse → Chrome | Với 30 lô trên một máy, p95 là 701,49 ms. Cả 30 lần cập nhật đều khớp số giao dịch và tổng ròng. |
 
 ---
 
@@ -102,6 +106,8 @@ Dự án này thực hiện một nghiên cứu thực nghiệm chuyên sâu và
 ---
 
 ## 🚀 HƯỚNG DẪN KHỞI ĐỘNG VÀ TÁI LẬP THỰC NGHIỆM
+
+Xem thêm [cách chạy các phép đo bổ sung và đối chiếu JSON](docs/THUC_NGHIEM_BO_SUNG.md).
 
 ### 1. Chuẩn bị Môi trường và Cấu hình
 ```bash
@@ -198,12 +204,18 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── PROTOCOL_VI.md
 │   ├── START_HERE_VI.md
 │   ├── VALIDATION.md
+│   ├── THUC_NGHIEM_BO_SUNG.md
 │   └── figures/                # Biểu đồ kỹ thuật chất lượng cao (450 DPI)
 ├── manifests/                  # Khóa mã băm SHA-256, schema-audit, profile phân bố
-├── report/                     # Báo cáo PDF chính thức, LaTeX main.tex, preview.html, figures, uet_logo.png, tables/ (.gitkeep)
+├── report/                     # main.tex, main.pdf, preview.html và hình nguồn
+├── slides/
+│   └── presentation.pptx       # Bản xuất Canva, 24 slide
 ├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo từng mục trong chapter-3/ và chapter-4/)
 │   ├── README.md
-│   └── addons/laptop1/         # duckdb_vs_clickhouse.json, mergetree_features.json, ch5_compact_wide_final.json, ch5_poc_clickstream.json
+│   └── addons/
+│       ├── README.md           # Ánh xạ chế độ đo và tệp kết quả
+│       ├── uet_*.json          # Sáu tệp đo bổ sung
+│       └── laptop1/            # Kết quả đợt gốc
 ├── scripts/                    # Điểm vào CLI và các kịch bản đo đạc chuyên sâu
 │   ├── study.py                # CLI chính điều phối thực nghiệm
 │   ├── compare_databases.py    # Benchmark đối chứng PostgreSQL
@@ -211,11 +223,14 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── exp_mergetree_features.py
 │   ├── exp_ch5_compact_wide_and_final.py
 │   ├── exp_ch5_poc_clickstream.py
+│   ├── exp_uet_supplement.py
+│   ├── exp_uet_cdc.py
 │   └── plot_figures_ch3_ch5.py
 ├── src/mtstudy/                # Thư viện lõi Python (common, dataset, runner, model, analysis, comparison)
 ├── tests/                      # Bộ kiểm thử đơn vị test_core.py, test_comparison.py
 ├── requirements.txt            # Thư viện Python lõi thực nghiệm ClickHouse
-├── requirements-comparison.txt # Thư viện bổ sung cho đối chứng PostgreSQL/DuckDB
+├── requirements-comparison.txt # Psycopg cho đối chứng PostgreSQL
+├── requirements-supplement.txt # DuckDB, psycopg, Kafka và Playwright
 ├── data/                       # (Tạo cục bộ khi tải 30 shard ClickBench, bị .gitignore)
 └── results/                    # (Tạo cục bộ khi chạy benchmark trên máy trạm, bị .gitignore)
 ```

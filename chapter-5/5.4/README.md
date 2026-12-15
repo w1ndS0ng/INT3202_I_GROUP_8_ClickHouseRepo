@@ -1,5 +1,7 @@
 # 5.4 — Kiến trúc lai PostgreSQL–ClickHouse và ranh giới áp dụng
 
+Bản đo cục bộ dùng logical decoding của PostgreSQL, một tiến trình chuyển tiếp và một broker Kafka. Debezium thuộc phương án triển khai. [Hướng dẫn và phạm vi phép đo](../../docs/THUC_NGHIEM_BO_SUNG.md).
+
 - **Phụ trách:** Hà
 - **Mô tả:** Sơ đồ kiến trúc lai đề xuất (`PostgreSQL → Debezium CDC → Kafka → ClickHouse`, Hình 5.3) cùng ranh giới phân tách giữa phần đã kiểm chứng trên 1 nút WSL2 và phần mở rộng đa máy đề xuất.
 

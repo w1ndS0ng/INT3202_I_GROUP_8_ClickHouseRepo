@@ -1,5 +1,7 @@
 # Chương 5 — Case Study nâng cao: Xử lý Clickstream thời gian thực bằng MergeTree
 
+Xem [bảng 5.5 và 5.6 trong báo cáo](../report/main.pdf) cùng [nhật ký bổ sung](../artifacts/addons/README.md) để phân biệt ngưỡng đọc 50 ms với ngưỡng cập nhật 1,5 giây.
+
 Tích hợp từ nhánh `origin/ha/sorting-key` (commit `3f6b6b8`) theo cấu trúc theo chương/tiểu mục của nhánh `main`.
 
 | Mục | Nội dung | Phụ trách | Scripts | Results |

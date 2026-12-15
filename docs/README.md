@@ -1,6 +1,6 @@
 # Hệ thống Tài liệu Hướng dẫn & Bổ sung (`docs/`)
 
-Thư mục này tổng hợp toàn bộ tài liệu kỹ thuật, giao thức đo đạc, số liệu đối chứng và kịch bản trình diễn đồng bộ với báo cáo cuối (`report/main.tex`, 55 trang, 35 bảng đánh số, 15 hình).
+Xem [báo cáo PDF](../report/main.pdf), [slide](../slides/presentation.pptx) và [hướng dẫn tái lập các phép đo bổ sung](THUC_NGHIEM_BO_SUNG.md). Bản báo cáo gồm 58 trang, 38 bảng và 17 hình.
 
 | Tài liệu | Nội dung chính |
 |---|---|

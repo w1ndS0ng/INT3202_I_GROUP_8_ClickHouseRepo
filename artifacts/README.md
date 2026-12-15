@@ -1,5 +1,7 @@
 # HỒ SƠ KẾT QUẢ ĐÃ ĐƯỢC PHÊ DUYỆT (OFFICIAL ARTIFACTS)
 
+[Danh mục sáu tệp đo bổ sung](addons/README.md) dẫn tới kết quả gốc và hướng dẫn tái lập từng trường hợp.
+
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
 > **Đề tài**: Kiến trúc Lưu trữ MergeTree trong ClickHouse  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)

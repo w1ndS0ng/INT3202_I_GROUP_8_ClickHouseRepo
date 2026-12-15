@@ -3,7 +3,7 @@
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
 > **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
-> **Phiên bản tài liệu**: v1.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
+> **Phiên bản tài liệu**: v1.0 · [Báo cáo](../report/main.pdf) · [Thực nghiệm bổ sung](THUC_NGHIEM_BO_SUNG.md)
 
 ---
 
@@ -228,7 +228,7 @@ Mô hình ước lượng pha đọc $T_{\text{est}} = \alpha + \beta \cdot R_{\
 
 ## 8. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
 
-Toàn bộ các số liệu thực nghiệm định lượng trên đây phản ánh trung thực kết quả đo đạc từ mã nguồn và dữ liệu thực tế của dự án, khẳng định đầy đủ các kết luận chuyên môn được trình bày trong [Báo cáo Nghiên cứu PDF](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) và [Bản xem trước HTML](../report/preview.html).
+Các kết quả trên thuộc đợt đo ban đầu. Xem [báo cáo](../report/main.pdf) và [nhật ký các đợt bổ sung](../artifacts/addons/README.md) khi đối chiếu các bảng mới ở Chương 3–5.
 
 Tham khảo thêm:
 - [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)

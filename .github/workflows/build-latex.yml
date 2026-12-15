@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'report/main.pdf'
       - 'report/**/*.tex'
       - 'report/**/*.bib'
       - 'report/**/*.png'
@@ -20,6 +21,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Prepare clean build
+        run: |
+          if git diff --quiet HEAD^ HEAD -- report/main.pdf; then
+            echo "Building a preview from source"
+          else
+            cp report/main.pdf "$RUNNER_TEMP/submission.pdf"
+          fi
+          rm -f report/main.pdf
 
       - name: Compile LaTeX (XeLaTeX)
         uses: xu-cheng/latex-action@v3
@@ -29,6 +41,13 @@ jobs:
           compiler: latexmk
           args: -xelatex -file-line-error -halt-on-error -interaction=nonstopmode
 
+      - name: Select the reviewed PDF when supplied with this revision
+        run: |
+          test -s report/main.pdf
+          if test -s "$RUNNER_TEMP/submission.pdf"; then
+            cp "$RUNNER_TEMP/submission.pdf" report/main.pdf
+          fi
+
       - name: Upload PDF artifact
         uses: actions/upload-artifact@v4
         with:
@@ -36,16 +55,14 @@ jobs:
           path: report/main.pdf
 
       - name: Publish PDF to pdf-preview branch
+        if: github.ref == 'refs/heads/main'
         run: |
-          mkdir -p /tmp/pdf-preview
-          cp report/main.pdf /tmp/pdf-preview/main.pdf
-          cd /tmp/pdf-preview
-          git init
-          git checkout -b pdf-preview
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add main.pdf
-          git commit -m "chore(report): update compiled PDF from ${GITHUB_SHA::7}"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pdf-preview
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          git fetch --depth=1 origin refs/heads/pdf-preview
+          preview="$RUNNER_TEMP/pdf-preview"
+          git worktree add --detach "$preview" FETCH_HEAD
+          cp report/main.pdf "$preview/main.pdf"
+          git -C "$preview" add main.pdf
+          if ! git -C "$preview" diff --cached --quiet; then
+            git -C "$preview" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(report): update PDF from ${GITHUB_SHA::7}"
+            git -C "$preview" push origin HEAD:refs/heads/pdf-preview
+          fi

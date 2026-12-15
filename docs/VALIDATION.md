@@ -4,7 +4,7 @@
 > **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
 > **Thời điểm nghiệm thu toàn diện**: 27 / 11 / 2026  
-> **Phiên bản báo cáo nghiệm thu**: v2.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
+> **Phiên bản báo cáo nghiệm thu**: v2.0 · [Báo cáo](../report/main.pdf) · [Thực nghiệm bổ sung](THUC_NGHIEM_BO_SUNG.md)
 
 ---
 
@@ -104,9 +104,9 @@ Nghiệm thu toàn bộ hồ sơ đo đạc chính thức (`main01`) được th
 
 ## 7. NGHIỆM THU BỘ TÀI LIỆU VÀ BÁO CÁO HỌC PHẦN
 
-- **Báo cáo hoàn chỉnh (PDF)**: Tệp [report/Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf) đã hoàn thiện đầy đủ 5 chương (55 trang), 35 bảng số liệu, 15 hình và biểu đồ và danh mục tài liệu tham khảo chuẩn mực theo quy cách Đại học Công nghệ (VNU-UET).
-- **Mã nguồn LaTeX**: Tệp [report/main.tex](../report/main.tex) biên dịch hoàn hảo với XeLaTeX và pdfLaTeX.
-- **Bản xem trước HTML**: Tệp [report/preview.html](../report/preview.html) hiển thị hoàn hảo giao diện học thuật.
+- [Báo cáo PDF](../report/main.pdf) gồm 58 trang, 38 bảng và 17 hình.
+- [Mã nguồn LaTeX](../report/main.tex) dùng XeLaTeX.
+- [Bản xem trước HTML](../report/preview.html) mở cùng tệp PDF khi chạy cục bộ.
 - **Bộ 4 tài liệu bổ sung**:
   1. [Tài liệu Bổ sung Mã nguồn](TAI_LIEU_BO_SUNG_MA_NGUON.md)
   2. [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md)

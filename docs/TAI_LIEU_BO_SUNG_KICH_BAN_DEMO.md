@@ -3,7 +3,7 @@
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
 > **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
-> **Phiên bản tài liệu**: v1.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
+> **Phiên bản tài liệu**: v1.0 · [Báo cáo](../report/main.pdf) · [Thực nghiệm bổ sung](THUC_NGHIEM_BO_SUNG.md)
 
 ---
 

@@ -1,44 +1,29 @@
-# Hướng dẫn Biên dịch Báo cáo LaTeX
+# Báo cáo cuối kỳ INT3202_I của Nhóm 8
 
-Thư mục này chứa toàn bộ tài liệu báo cáo nghiên cứu học thuật của nhóm, bao gồm mã nguồn LaTeX `main.tex`, bản xem trước HTML `preview.html` và bản báo cáo PDF chính thức:
-- **Tệp báo cáo chính thức**: `Nhom8_nghien cuu mergetree trong clickhouse, danh gia tac dong cua sorting keys, indexgranularity, background merges va so sanh voi posgresql_BaoCao.pdf` (55 trang, 35 bảng số liệu, 15 hình và biểu đồ khoa học).
-- **Định dạng chuẩn UET**: Khổ A4 (Trái 30mm, Phải 20mm, Trên 20mm, Dưới 20mm), giãn dòng 1.15.
-- **Cấu trúc nội dung**: 5 chương toàn diện (Chương 1: Giới thiệu & Bối cảnh Clickstream; Chương 2: Giải phẫu Kiến trúc MergeTree; Chương 3: Thiết kế Thực nghiệm & Kết quả Đo lường ClickHouse E1–E3; Chương 4: Đánh giá Đối chứng Đa Hệ quản trị PostgreSQL & DuckDB; Chương 5: Case Study & Khuyến nghị Kiến trúc PoC 10.000 eps).
+[Đọc bản nộp PDF](main.pdf) · [Mã nguồn XeLaTeX](main.tex) · [Slide](../slides/presentation.pptx) · [Kết quả thực nghiệm](../artifacts/addons/README.md)
 
-## 1. Xem trực tiếp PDF chuẩn xác trên GitHub (Tự động)
+Bản nộp gồm 58 trang, 38 bảng, 17 hình và 48 tài liệu tham khảo. Thư mục này có 16 ảnh minh họa, logo UET và một sơ đồ vẽ trực tiếp bằng TikZ trong `main.tex`. Danh mục tài liệu tham khảo được khai báo trong tệp TeX. `references.bib` và `tables/` phục vụ quy trình cũ.
 
-Mỗi khi push thay đổi trong `report/` lên nhánh `main` (hoặc chạy thủ công workflow **Build LaTeX Report** trong tab **Actions**), GitHub Actions sẽ tự động biên dịch `main.tex` bằng **XeLaTeX** và cập nhật file `main.pdf` lên nhánh `pdf-preview`:
-- **Xem trực tiếp trên GitHub**: [`main.pdf` (nhánh `pdf-preview`)](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf)
-- Đồng thời tải được file PDF từ mục **Artifacts** của từng lần chạy trong tab **Actions**.
+## Xem và biên dịch
 
-## 2. Biên dịch trên máy cục bộ (Windows / Linux / macOS)
+Trên GitHub, mở [main.pdf](main.pdf). Sau khi tải repository, có thể mở [preview.html](preview.html) để xem cùng tệp PDF trong trình duyệt. Hai tệp phải nằm cạnh nhau.
 
-Yêu cầu đã cài đặt **TeX Live** hoặc **MiKTeX**. Nên sử dụng **XeLaTeX** để hiển thị đúng font Times New Roman và tiếng Việt.
+Dùng XeLaTeX với bộ gói tiếng Việt, TikZ và các gói khai báo ở đầu `main.tex`. Bản nộp dùng Times New Roman và Consolas. Máy thiếu các phông này sẽ dùng TeX Gyre Termes và TeX Gyre Cursor nên vị trí ngắt trang có thể khác.
 
-Chạy các lệnh sau trong terminal tại thư mục `report/`:
+Chạy từ thư mục gốc trên Linux hoặc WSL2. Lệnh dưới đây ghi bản dựng vào thư mục riêng để giữ nguyên PDF đã đối chiếu.
 
 ```bash
-xelatex main.tex
-bibtex main
-xelatex main.tex
-xelatex main.tex
+mkdir -p results/latex
+cd report
+for i in 1 2 3; do
+  xelatex -no-shell-escape -interaction=nonstopmode -halt-on-error -file-line-error -output-directory=../results/latex main.tex || exit 1
+done
 ```
 
-File PDF đầu ra là `main.pdf`.
+Trên Overleaf, tải lên `main.tex` và các ảnh PNG ở cùng cấp, chọn XeLaTeX rồi biên dịch. Không cần BibTeX.
 
-## 3. Biên dịch trên Overleaf
+## Phiên bản
 
-1. Nén toàn bộ thư mục `report/` thành file ZIP.
-2. Truy cập [Overleaf](https://www.overleaf.com) > **New Project** > **Upload Project** và tải file ZIP lên.
-3. Trong menu Overleaf góc trái trên: **Menu > Compiler**, chọn **XeLaTeX**.
-4. Nhấn **Recompile** để xem trước và tải PDF.
-
-## 4. Tự động xuất số liệu từ Python vào Báo cáo
-
-Trước khi biên dịch báo cáo, bạn có thể chạy lệnh sau để tự động trích xuất các bảng thực nghiệm (`.tex`) từ dữ liệu benchmark:
-
-```bash
-python scripts/study.py export-latex --member ha --machine laptop1 --run main01
-```
-
-Lệnh trên sẽ tự động cập nhật các bảng số liệu trong `report/tables/`, giúp số liệu trong báo cáo luôn đồng bộ tuyệt đối với kết quả thực nghiệm.
+- [Bản xem trước GitHub](https://github.com/w1ndS0ng/INT3202_I_GROUP_8_ClickHouseRepo/blob/pdf-preview/main.pdf) do workflow [Build LaTeX Report](../.github/workflows/build-latex.yml) cập nhật sau khi kiểm tra biên dịch. Khi thay cả nguồn và bản nộp trong cùng commit, workflow ưu tiên PDF đã đối chiếu để giữ đúng phông chữ và ngắt trang.
+- [Bản lưu 55 trang](archive/report-55p.pdf) dành cho việc đối chiếu lịch sử.
+- [Bộ slide](../slides/presentation.pptx) gồm 24 trang chiếu từ bản xuất Canva tháng 11. Phép đo tải định kỳ và CDC ngày 14/12/2026 nằm ở mục 5.4 của báo cáo.

@@ -1,5 +1,7 @@
 # Kịch bản Điều phối & Thực nghiệm (`scripts/`)
 
+Chạy [exp_uet_supplement.py](exp_uet_supplement.py) để đo bảng và tải đọc, hoặc [exp_uet_cdc.py](exp_uet_cdc.py) để kiểm tra luồng giao dịch. Xem [môi trường và lệnh chạy](../docs/THUC_NGHIEM_BO_SUNG.md).
+
 Thư mục này chứa điểm vào CLI chính, các kịch bản thực nghiệm mở rộng (Chương 3–5) và bộ công cụ kiểm tra/đối chiếu kết quả.
 
 | Script | Vai trò chính |

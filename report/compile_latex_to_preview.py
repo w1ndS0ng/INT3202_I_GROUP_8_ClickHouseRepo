@@ -365,6 +365,36 @@ def compile_latex():
     tex_path = os.path.join(base_dir, 'main.tex')
     out_html = os.path.join(base_dir, 'preview.html')
     
+    # Use the typeset PDF for the current report, including TikZ and tabularx.
+    # The original parser below remains available for legacy TeX-only exports.
+    if os.path.isfile(os.path.join(base_dir, 'main.pdf')):
+        viewer = '''<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MergeTree trong ClickHouse · Nhóm 8</title>
+  <style>
+    body { margin:0; display:flex; flex-direction:column; height:100vh; height:100dvh; font:1rem/1.5 system-ui,sans-serif; color:#173254 }
+    header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding:.85rem 1.25rem }
+    h1 { margin:0; font-size:1.05rem }
+    a { color:#164e82; text-underline-offset:.2em }
+    object { width:100%; flex:1; min-height:0; background:#edf1f5 }
+    p { margin:1.25rem }
+  </style>
+</head>
+<body>
+  <header><h1>MergeTree trong ClickHouse · Nhóm 8</h1><a href="main.pdf">Mở PDF</a></header>
+  <object data="main.pdf" type="application/pdf" aria-label="Báo cáo học phần INT3202_I">
+    <p>Trình duyệt không hiển thị PDF nhúng. <a href="main.pdf">Tải báo cáo</a>.</p>
+  </object>
+</body>
+</html>
+'''
+        with open(out_html, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(viewer)
+        return
+
     with open(tex_path, 'r', encoding='utf-8') as f:
         tex = f.read()
 

@@ -3,7 +3,7 @@
 > **Học phần**: Hệ quản trị Cơ sở dữ liệu (DBMS) — INT3202  
 > **Đề tài**: Nghiên cứu MergeTree trong ClickHouse: Đánh giá tác động của Sorting Keys, Index Granularity, Background Merges và so sánh với PostgreSQL  
 > **Nhóm thực hiện**: INT3202_I_GROUP_8 (Hà – Tuấn – Tài)  
-> **Phiên bản mã nguồn**: v2.0 (Đồng bộ Báo cáo Nghiên cứu `[dbms] final 5`)
+> **Phiên bản mã nguồn**: v2.0 · [Báo cáo](../report/main.pdf) · [Thực nghiệm bổ sung](THUC_NGHIEM_BO_SUNG.md)
 
 ---
 
@@ -55,27 +55,34 @@ INT3202_I_GROUP_8_ClickHouseRepo/
 │   ├── hits30m.e3.lock.json    # Khóa SHA-256 đợt đo nạp E3
 │   └── README.md               # Quản lý manifest và quy trình xác thực
 ├── report/                     # Báo cáo học thuật LaTeX và tài liệu tổng kết
-│   ├── Nhom8_..._BaoCao.pdf    # Bản báo cáo khoa học hoàn chỉnh (55 trang chuẩn UET)
+│   ├── main.pdf                # Báo cáo cuối kỳ, 58 trang
 │   ├── main.tex                # Mã nguồn LaTeX báo cáo khoa học chính thức
 │   ├── preview.html            # Bản xem trước HTML trực quan
-│   ├── compile_latex_to_preview.py # Trình biên dịch LaTeX sang HTML độc lập
+│   ├── compile_latex_to_preview.py # Tạo trang xem trước PDF
 │   ├── tables/                 # Thư mục đích xuất bảng LaTeX (.gitkeep)
 │   ├── uet_logo.png            # Logo Đại học Công nghệ (VNU-UET)
-│   └── fig*.png                # Hệ thống 15 hình và biểu đồ khoa học
+│   └── fig*.png                # 16 ảnh nguồn, hình còn lại vẽ bằng TikZ
+├── slides/presentation.pptx     # 24 slide
+├── requirements-supplement.txt # Môi trường cho các phép đo bổ sung
 ├── results/                    # Dữ liệu thô thu thập từ các lần chạy benchmark
 │   └── ha/laptop1/main01/      # Kết quả chi tiết lượt chạy chính của thành viên Hà
 ├── artifacts/                  # Hồ sơ log JSON mở rộng (bằng chứng E1–E3 & PG đặt theo chapter-3/ và chapter-4/)
 │   ├── README.md
-│   └── addons/laptop1/         # Kết quả thực nghiệm mở rộng
-│       ├── duckdb_vs_clickhouse.json   # Đo đạc đối chứng DuckDB 2.0.1
-│       ├── mergetree_features.json     # Skipping indexes, Projections, Spill
-│       ├── ch5_compact_wide_final.json # Khảo sát Compact->Wide & FINAL
-│       └── ch5_poc_clickstream.json    # Log PoC Clickstream 10.000 eps
+│   └── addons/
+│       ├── README.md
+│       ├── uet_*.json          # Sáu bộ kết quả bổ sung
+│       └── laptop1/            # Kết quả đợt gốc
+│           ├── duckdb_vs_clickhouse.json   # Đo đạc đối chứng DuckDB 2.0.1
+│           ├── mergetree_features.json     # Skipping indexes, Projections, Spill
+│           ├── ch5_compact_wide_final.json # Khảo sát Compact->Wide & FINAL
+│           └── ch5_poc_clickstream.json    # Log PoC Clickstream 10.000 eps
 ├── scripts/                    # Scripts thực thi nghiên cứu và công cụ phụ trợ
 │   ├── study.py                # Điểm vào CLI chính của dự án
 │   ├── run_member.sh           # Script chạy tự động theo phân công thành viên
 │   ├── smoke_test.py           # Test nhanh toàn bộ pipeline trên dữ liệu giả
 │   ├── compare_databases.py    # Benchmark đối chứng PostgreSQL
+│   ├── exp_uet_supplement.py
+│   ├── exp_uet_cdc.py
 │   ├── exp_duckdb_vs_clickhouse.py     # Script đối chứng DuckDB vs ClickHouse
 │   ├── exp_mergetree_features.py       # Script khảo sát tính năng nâng cao MergeTree
 │   ├── exp_ch5_compact_wide_and_final.py # Script đo lường PoC Chương 5 Compact->Wide
@@ -362,7 +369,7 @@ python3 scripts/plot_figures_ch3_ch5.py
 
 ## 7. KẾT LUẬN VÀ LIÊN HỆ TÀI LIỆU
 
-Tài liệu mã nguồn này cung cấp đầy đủ thông tin kỹ thuật về cách thức tổ chức, kiến trúc và vận hành của repository. Mọi kết quả được trình bày trong Báo cáo Nghiên cứu học phần ([Báo cáo PDF](../report/Nhom8_nghien%20cuu%20mergetree%20trong%20clickhouse,%20danh%20gia%20tac%20dong%20cua%20sorting%20keys,%20indexgranularity,%20background%20merges%20va%20so%20sanh%20voi%20posgresql_BaoCao.pdf), mã nguồn [report/main.tex](../report/main.tex) và [report/preview.html](../report/preview.html)) đều có thể được tái lập hoàn toàn từ mã nguồn này.
+Có thể đối chiếu [báo cáo](../report/main.pdf) với [danh mục dữ liệu](../artifacts/addons/README.md) và [hướng dẫn tái lập](THUC_NGHIEM_BO_SUNG.md).
 
 Để tìm hiểu sâu hơn về các khía cạnh khác của nghiên cứu, vui lòng tham khảo các tài liệu bổ sung liên kết dưới đây:
 - [Tài liệu Bổ sung Dữ liệu](TAI_LIEU_BO_SUNG_DU_LIEU.md): Đặc tả cấu trúc 12 cột, 30 shard và cơ chế lấy mẫu lồng nhau.

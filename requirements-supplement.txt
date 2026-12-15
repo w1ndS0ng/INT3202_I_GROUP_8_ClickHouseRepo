@@ -1,0 +1,7 @@
+# Linux / WSL2, Python 3.14.4. See docs/THUC_NGHIEM_BO_SUNG.md.
+# core
+duckdb==2.0.1
+# CDC
+psycopg[binary]==3.3.10
+kafka-python==3.0.13
+playwright==1.66.0
