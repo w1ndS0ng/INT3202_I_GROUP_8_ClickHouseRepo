@@ -22,31 +22,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Prepare clean build
         run: |
-          if git diff --quiet HEAD^ HEAD -- report/main.pdf; then
-            echo "Building a preview from source"
-          else
-            cp report/main.pdf "$RUNNER_TEMP/submission.pdf"
-          fi
-          rm -f report/main.pdf
+          cp -R report latex-build
+          rm -f latex-build/main.pdf
 
       - name: Compile LaTeX (XeLaTeX)
         uses: xu-cheng/latex-action@v3
         with:
           root_file: main.tex
-          working_directory: report
+          working_directory: latex-build
           compiler: latexmk
           args: -xelatex -file-line-error -halt-on-error -interaction=nonstopmode
 
-      - name: Select the reviewed PDF when supplied with this revision
+      - name: Select PDF for publication
         run: |
-          test -s report/main.pdf
-          if test -s "$RUNNER_TEMP/submission.pdf"; then
-            cp "$RUNNER_TEMP/submission.pdf" report/main.pdf
+          test -s latex-build/main.pdf
+          reviewed=$(git log -1 --format=%H -- report/main.pdf)
+          if test -n "$reviewed" && test -s report/main.pdf && git diff --quiet "$reviewed" HEAD -- 'report/*.tex' 'report/*.bib' 'report/*.png' 'report/*.jpg'; then
+            echo "Using the reviewed PDF for these sources"
+          else
+            cp latex-build/main.pdf report/main.pdf
           fi
+          sha256sum report/main.pdf
 
       - name: Upload PDF artifact
         uses: actions/upload-artifact@v4
